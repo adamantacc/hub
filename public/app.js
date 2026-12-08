@@ -53,7 +53,8 @@ function renderNav(active, query) {
   // Bottom: who you are. On your computer, a "View as" switch to test each person's view.
   // Online, Cloudflare Access keeps you signed in for a while; this ends that session on this browser.
   const signOut = me.dev ? null : h('a.who-signout', { href: '/cdn-cgi/access/logout' }, 'Sign out');
-  const who = h('div.whoami', h('div.who-name', me.person.name), h('div.who-role', roleLabel(me.person.role)), signOut);
+  const who = h('div.whoami', h('div.who-name', me.person.name),
+    h('div.who-email', { title: me.person.email }, me.person.email), signOut);
   let viewAs = '';
   if (me.dev) {
     const sel = h('select.input.viewas', {

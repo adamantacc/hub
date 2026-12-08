@@ -467,3 +467,9 @@ button.nav-group { color: var(--ink); }
 .nav-links a.active, .nav-links a.active:hover { align-self: stretch; background: var(--ink); color: #fff; border-radius: 4px; padding: 5px 10px; margin: 0; }
 .who-signout { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 .who-signout:hover { color: var(--ink); }
+/* Who you are: name, email (cut with … if long, full on hover), Sign out — all on the same left edge as the menu */
+.nav-bottom .whoami { padding-left: 0; }
+.who-email { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nav-bottom a.who-signout { padding: 0; margin-top: 8px; font-size: 12px; background: none; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; border-radius: 0; }
+.nav-bottom a.who-signout:hover { color: var(--ink); background: none; }
+.nav-bottom { padding-left: 10px; }
