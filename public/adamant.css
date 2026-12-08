@@ -465,3 +465,5 @@ button.nav-group { color: var(--ink); }
 .nav-links a.active, .nav-links a.active:hover { border-radius: 999px; padding: 3px 10px; margin-left: 0; }
 /* Active menu item: full-width black plaque (variant B) */
 .nav-links a.active, .nav-links a.active:hover { align-self: stretch; background: var(--ink); color: #fff; border-radius: 4px; padding: 5px 10px; margin: 0; }
+.who-signout { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
+.who-signout:hover { color: var(--ink); }

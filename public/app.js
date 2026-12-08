@@ -51,7 +51,9 @@ function renderNav(active, query) {
   nav.replaceChildren(...items);
 
   // Bottom: who you are. On your computer, a "View as" switch to test each person's view.
-  const who = h('div.whoami', h('div.who-name', me.person.name), h('div.who-role', roleLabel(me.person.role)));
+  // Online, Cloudflare Access keeps you signed in for a while; this ends that session on this browser.
+  const signOut = me.dev ? null : h('a.who-signout', { href: '/cdn-cgi/access/logout' }, 'Sign out');
+  const who = h('div.whoami', h('div.who-name', me.person.name), h('div.who-role', roleLabel(me.person.role)), signOut);
   let viewAs = '';
   if (me.dev) {
     const sel = h('select.input.viewas', {
