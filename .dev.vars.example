@@ -1,5 +1,5 @@
 # Copy to .dev.vars for local testing. Never commit .dev.vars.
 DEV_MODE=1
 # Locally there is no Cloudflare Access: blank these so the "View as" switch works.
-ACCESS_TEAM_DOMAIN=
-ACCESS_AUD=
+ACCESS_TEAM_DOMAIN=off
+ACCESS_AUD=off

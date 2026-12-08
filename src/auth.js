@@ -52,12 +52,14 @@ async function accessEmail(request, env) {
   return (payload.email || '').toLowerCase() || null;
 }
 
-export const devMode = (env) => env.DEV_MODE === '1' && !(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD);
+// Access is on when both values are set; .dev.vars sets them to 'off' on your computer.
+const accessOn = (env) => !!(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD && env.ACCESS_AUD !== 'off' && env.ACCESS_TEAM_DOMAIN !== 'off');
+export const devMode = (env) => env.DEV_MODE === '1' && !accessOn(env);
 
 /** Returns the signed-in person { email, name, role, sections[] } or null. */
 export async function currentPerson(request, env) {
   let email = null;
-  if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) email = await accessEmail(request, env);
+  if (accessOn(env)) email = await accessEmail(request, env);
   else if (devMode(env)) {
     email = decodeURIComponent(cookie(request, 'view_as') || '');
     // No choice yet, or the chosen person no longer exists: the admin (the person running the hub locally), else the owner.

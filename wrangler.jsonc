@@ -16,6 +16,8 @@
       "database_name": "adamant-hub",
       // Local testing works without a real id. Before going online: `npx wrangler d1 create adamant-hub` and paste the id here.
       "database_id": "9efbb408-17f2-4b05-816a-d0241f578ca3",
+      // Your computer keeps its own local copy under this id (do not change, or the local hub starts empty).
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
