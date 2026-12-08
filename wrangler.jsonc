@@ -19,7 +19,11 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Sign-in online: Cloudflare Access with Adamant Google accounts (vars ACCESS_TEAM_DOMAIN, ACCESS_AUD).
-  // On your computer: DEV_MODE=1 in .dev.vars gives a "View as" switch instead.
+  // Sign-in online: Cloudflare Access in front of the hub; the hub checks Access's signed token against these.
+  // On your computer: DEV_MODE=1 in .dev.vars gives a "View as" switch instead (.dev.vars blanks these two).
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "morning-term-d6f4.cloudflareaccess.com",
+    "ACCESS_AUD": "5361186a859b279403baea4bf37f5876674c210a55721effe68bcf7f42e2ddcf"
+  },
   "observability": { "enabled": true }
 }
