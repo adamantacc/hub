@@ -1,7 +1,7 @@
 {
   // Adamant Hub — staff-only web app on Cloudflare (Workers + D1), free tier.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "adamant-hub",
+  "name": "hub",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
