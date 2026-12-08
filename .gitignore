@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.dev.vars
+.DS_Store
+seed/private/
+Companies monitoring/
+backups/
+bulk-import-output/
+_to_delete/
+tools/company-names.csv

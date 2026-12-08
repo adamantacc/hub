@@ -1,0 +1,14 @@
+{
+  "name": "adamant-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "wrangler d1 migrations apply adamant-hub --local && wrangler d1 execute adamant-hub --local --file=seed/demo.sql",
+    "dev": "wrangler dev",
+    "reset": "rm -rf .wrangler/state && npm run setup",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.1"
+  }
+}

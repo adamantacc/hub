@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/adamant.css" />
+  <title>Adamant Hub</title>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <nav class="nav" id="nav">
+      <div class="nav-inner">
+        <div class="nav-top">
+          <div class="brand-block">
+            <div class="brand">ADAMANT HUB.</div>
+            <div class="brand-clock" id="brand-clock"></div>
+          </div>
+          <button class="icon-btn" id="close-nav" title="Hide menu" aria-label="Hide menu">‹</button>
+        </div>
+        <div class="nav-links" id="nav-links"></div>
+        <div class="nav-bottom" id="nav-bottom"></div>
+      </div>
+    </nav>
+    <main class="main" id="view"></main>
+  </div>
+  <button class="icon-btn open-nav" id="open-nav" title="Show menu" aria-label="Show menu">›</button>
+  <div class="scrim" id="scrim"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
