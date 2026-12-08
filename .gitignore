@@ -8,3 +8,4 @@ backups/
 bulk-import-output/
 _to_delete/
 tools/company-names.csv
+go-online.log
