@@ -36,7 +36,8 @@ export default {
       Object.entries(ENTITY).map(([k, v]) => h('option', { value: k, selected: state.entity === k }, v)));
     const show = fees ? h('select.input', { onchange: () => ((state.show = show.value), save(), draw()) },
       h('option', { value: '' }, 'All clients'),
-      h('option', { value: 'attention', selected: state.show === 'attention' }, 'Needs attention')) : null;
+      h('option', { value: 'attention', selected: state.show === 'attention' }, 'Needs attention'),
+      h('option', { value: 'good', selected: state.show === 'good' }, 'All good')) : null;
     el.append(h('div.toolbar', search, entity, show));
     const wrap = h('div.table-wrap');
     el.append(wrap);
@@ -46,17 +47,19 @@ export default {
       const rows = rows0.filter((c) =>
         (!q || [c.name, c.contact_name, c.contact_email].some((v) => (v || '').toLowerCase().includes(q))) &&
         (!state.entity || c.entity === state.entity) &&
-        (state.show !== 'attention' || c.tags.length))
+        (state.show !== 'attention' || c.tags.length) &&
+        (state.show !== 'good' || (!c.tags.length && status[c.id])))
         .sort((a, b) => clientName(a.name).localeCompare(clientName(b.name)));
       title.textContent = String(rows.length);
-      // Row: the client's name, its contact person (name and email), then what needs attention at the end.
-      const head = h('tr', h('th', 'Client'), h('th', 'Contact'), fees ? h('th.r', 'Needs attention') : null);
+      // Row: the client's name, its contact person (a quick check it's the right client), then its status:
+      // what needs doing, or "All good" when the fee and the figures are up to date.
+      const head = h('tr', h('th', 'Client'), h('th', 'Contact'), fees ? h('th.r', 'Status') : null);
       const body = rows.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/${fees ? 'monitor' : 'client'}?id=${c.id}`) },
         h('td.client-name', clientName(c.name), c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
-        h('td', c.contact_name || c.contact_email
-          ? [h('div', c.contact_name || c.contact_email), c.contact_name && c.contact_email ? h('div.client-contact', c.contact_email) : null].filter(Boolean)
-          : h('span.muted', '—')),
-        fees ? h('td.client-tags', c.tags.map((t) => h(`span.flag.todo-tag.${t.cls}`, { title: t.title || null }, t.text))) : null));
+        h('td', c.contact_name || h('span.muted', '—')),
+        fees ? h('td.client-tags', c.tags.length
+          ? c.tags.map((t) => h(`span.flag.todo-tag.${t.cls}`, { title: t.title || null }, t.text))
+          : status[c.id] ? h('span.flag.todo-tag.green', { title: 'The fee fits the work and the figures are up to date' }, 'All good') : null) : null));
       wrap.replaceChildren(rows.length ? h('table.client-list', h('thead', head), h('tbody', body)) : h('p.empty', 'No clients match.'));
     }
     draw();

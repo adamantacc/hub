@@ -489,3 +489,4 @@ table.client-list .todo-tag { margin-left: 6px; }
 tr.selected td { background: var(--hover); }
 td.r.editable { cursor: text; }
 .section.details-fold.closed { margin-bottom: 14px; }
+.todo-tag.green { background: var(--mint); color: var(--mint-ink); }
