@@ -46,13 +46,14 @@ export default {
 
     const first = data.months[0], last = data.months[data.months.length - 1];
     note.textContent = `Time from Bright Manager and QuickBooks, counted once where both record the same work. Last 12 months: ${monthName(first)} – ${monthName(last)}.`
-      + (data.sees_pay ? ' Hourly cost is what an hour of this person costs the firm (pay and costs); only the owner and admins see it. Double-click to change it.' : '');
+      + (data.sees_pay ? ' Hourly cost is what an hour of this person costs the firm (pay and costs); only the owner and admins see it. Click it to change it.' : '');
 
-    // Hourly cost: double-click to type, Enter saves, Esc cancels (like the month table).
+    // Hourly cost: click to type, Enter saves, Esc cancels. (A click on the row elsewhere opens the person.)
     const rateCell = (p) => {
-      const td = h('td.r.editable', { title: 'Double-click to change' }, p.hourly == null ? h('span.muted', 'Add') : money(p.hourly, 2));
-      td.ondblclick = (e) => {
+      const td = h('td.r.editable', { title: 'Click to change' }, p.hourly == null ? h('span.muted', 'Add') : money(p.hourly, 2));
+      td.onclick = (e) => {
         e.stopPropagation();
+        if (td.querySelector('input')) return;
         const inp = h('input.cell-edit', { value: p.hourly ?? '', inputmode: 'decimal', placeholder: '£ per hour' });
         const done = async (saveIt) => {
           if (!saveIt) return draw();
