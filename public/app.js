@@ -27,7 +27,7 @@ function renderNav(active, query) {
   const activePage = pages.find((x) => x.id === active);
   const parent = typeof activePage?.parent === 'function' ? activePage.parent(query) : activePage?.parent;
   const items = [];
-  const sections = [...new Set(visiblePages().filter((p) => !p.hidden).map((p) => p.section))];
+  const sections = [...new Set(visiblePages().filter((p) => !p.hidden && !p.bottom).map((p) => p.section))];
   // Each group folds open or closed by clicking its title; remembered on this computer.
   // The group holding the page you're on always stays open.
   const folded = store.get('navFolded', {});
@@ -61,7 +61,10 @@ function renderNav(active, query) {
   // Bottom: who you are. On your computer, a "View as" switch to test each person's view.
   // Online, Cloudflare Access keeps you signed in for a while; this ends that session on this browser.
   const signOut = me.dev ? null : h('a.who-signout', { href: '/cdn-cgi/access/logout' }, 'Sign out');
-  const who = h('div.whoami', h('div.who-name', me.person.name),
+  // Admin pages (Settings) sit here as small links, not as a menu group.
+  const adminLinks = visiblePages().filter((p) => p.bottom).map((p) =>
+    h('a.who-link', { href: `#/${p.id}`, class: p.id === active ? 'on' : null }, p.title));
+  const who = h('div.whoami', ...adminLinks, h('div.who-name', me.person.name),
     h('div.who-email', { title: me.person.email }, me.person.email), signOut);
   let viewAs = '';
   if (me.dev) {

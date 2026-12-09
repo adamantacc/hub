@@ -6,6 +6,7 @@ export default {
   id: 'settings',
   title: 'Settings',
   section: 'Admin',
+  bottom: true, // shown as a small link at the bottom of the menu, above who you are
   needs: 'settings',
   async render(el) {
     const [data, setup] = await Promise.all([api('/api/people'), api('/api/import/setup')]);
