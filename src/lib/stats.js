@@ -128,8 +128,8 @@ export function assess(d, months, today, rate) {
   if (d.contract_status === 'not_signed') { act('amber', 'Contract not signed', 'details'); up('amber'); }
   else if (d.contract_status === 'needs_update') { act('amber', 'Contract needs updating', 'details'); up('amber'); }
   else if (!d.contract_status) act('grey', 'Contract status not recorded', 'details');
-  // A drop is never a reason to lower the fee — only a note.
-  if (change.transactions != null && change.transactions <= -15) act('note', `Work ${change.transactions}% on a year earlier (fee stays)`);
+  // A drop in work: a note to look at (the should-be fee on the client card shows whether the fee should follow).
+  if (change.transactions != null && change.transactions <= -15) act('note', `Work ${change.transactions}% on a year earlier`);
 
   // Data rule: every month's transactions, hours and turnover are due within 3 months of the month ending.
   const dueBy = monthsBack(today, 4); // months up to here are overdue if anything is missing

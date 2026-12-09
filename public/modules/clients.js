@@ -1,11 +1,12 @@
-// Clients: one list. Each row is the client's name and, for people with fee access, tags for what needs
-// attention (fee and data). Click a row to open the client card.
+// Clients: one list. Each row is the client's name and, for people with fee access, its status: every point
+// from the client card's To do, or "All good". Click a row to open the client card.
 import { api, h, store } from '../lib.js';
 import { ENTITY, clientName } from './format.js';
 import { canSee } from '../app.js';
 
-// Tags shown in the list. "Fee OK" shows nothing: only what needs attention is tagged.
-const FEE_TAG = { red: 'red', amber: 'amber', actioned: 'blue', reviewed: 'grey' };
+// Status tags: every point from the client card's To do, coloured the same way, plus a new or kept fee.
+const LEVEL = { red: 'red', amber: 'amber', blue: 'blue', grey: 'grey', note: 'grey' };
+const SHORT = { 'Add the current fee in the month table': 'Add fee' };
 
 export default {
   id: 'clients',
@@ -20,8 +21,8 @@ export default {
       const s = status[c.id];
       if (!s) return [];
       const out = [];
-      if (FEE_TAG[s.health.level]) out.push({ cls: FEE_TAG[s.health.level], text: s.health.label, title: s.health.reasons.join('\n') });
-      if (s.data === 'add') out.push({ cls: 'grey', text: 'Add data', title: 'Figures are missing for a finished month' });
+      if (s.health.level === 'actioned' || s.health.level === 'reviewed') out.push({ cls: s.health.level === 'actioned' ? 'blue' : 'grey', text: s.health.label, title: s.health.reasons.join('\n') });
+      for (const a of s.actions || []) out.push({ cls: LEVEL[a.level] || 'grey', text: SHORT[a.text] || a.text });
       return out;
     };
     const rows0 = data.clients.map((c) => ({ ...c, tags: tagsOf(c) }));
@@ -51,15 +52,13 @@ export default {
         (state.show !== 'good' || (!c.tags.length && status[c.id])))
         .sort((a, b) => clientName(a.name).localeCompare(clientName(b.name)));
       title.textContent = String(rows.length);
-      // Row: the client's name, its contact person (a quick check it's the right client), then its status:
-      // what needs doing, or "All good" when the fee and the figures are up to date.
-      const head = h('tr', h('th', 'Client'), h('th', 'Contact'), fees ? h('th.r', 'Status') : null);
+      // Row: the client's name, then its status right next to it: every point that needs doing, or "All good".
+      const head = h('tr', h('th', 'Client'), fees ? h('th', 'Status') : null);
       const body = rows.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/${fees ? 'monitor' : 'client'}?id=${c.id}`) },
         h('td.client-name', clientName(c.name), c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
-        h('td', c.contact_name || h('span.muted', '—')),
         fees ? h('td.client-tags', c.tags.length
           ? c.tags.map((t) => h(`span.flag.todo-tag.${t.cls}`, { title: t.title || null }, t.text))
-          : status[c.id] ? h('span.flag.todo-tag.green', { title: 'The fee fits the work and the figures are up to date' }, 'All good') : null) : null));
+          : status[c.id] ? h('span.flag.todo-tag.green', { title: 'The fee fits the work and everything is up to date' }, 'All good') : null) : null));
       wrap.replaceChildren(rows.length ? h('table.client-list', h('thead', head), h('tbody', body)) : h('p.empty', 'No clients match.'));
     }
     draw();

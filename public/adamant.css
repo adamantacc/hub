@@ -476,10 +476,9 @@ button.nav-group { color: var(--ink); }
 
 /* Clients: one list, name and tags */
 table.client-list td { padding-top: 11px; padding-bottom: 11px; }
-table.client-list td:first-child { width: 42%; }
-table.client-list .client-contact { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
-table.client-list td.client-tags { white-space: nowrap; text-align: right; }
-table.client-list .todo-tag { margin-left: 6px; }
+table.client-list td:first-child { width: 34%; min-width: 220px; }
+table.client-list td.client-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+table.client-list .todo-tag { font-size: 12px; padding: 4px 9px; }
 /* Client card: Details folded at the top, its main points on the folded line */
 .details-fold .section-title { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
 .details-sum { font-size: 12.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; text-transform: none; }

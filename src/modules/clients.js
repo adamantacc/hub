@@ -111,6 +111,7 @@ export function register(router) {
         ...a.totals,
         transactions_change: a.change.transactions, turnover_change: a.change.turnover, hours_change: a.change.hours,
         health: a.health,
+        actions: a.actions.map((x) => ({ level: x.level, text: x.text })), // the same points as the client card's To do
         data: a.data, // 'add' | 'ok'
         // Sort order for the status column: look now first.
         health_rank: { red: 0, amber: 1, actioned: 2, reviewed: 3, green: 4 }[a.health.level],
