@@ -1,7 +1,7 @@
 // Business › Team: everyone who logs time (Bright Manager and QuickBooks), with their hourly cost to the firm.
 // People come from the time data, not from hub users, so everyone who works on clients is here.
-// Time follows the client pages' rule: QuickBooks time plus Bright Manager time; in a client-month with
-// QuickBooks time, Bright Manager "Bookkeeping" entries are left out (the same work, counted once).
+// Time follows the client pages' rule: bookkeeping is counted once per client and month, from whichever source
+// has more (QuickBooks audit log or Bright Manager entries sorted as Bookkeeping); other Bright Manager work is added.
 // Hourly costs are pay: only the owner and admins see or change them.
 import { json, body } from '../lib/http.js';
 import { need } from '../auth.js';
@@ -28,8 +28,10 @@ async function timeRows(env, from, to) {
       .bind(from, to).all().then((x) => x.results),
     env.DB.prepare('SELECT id, name FROM clients').all().then((x) => Object.fromEntries(x.results.map((r) => [r.id, r.name]))),
   ]);
-  const hasQb = new Set(qb.filter((r) => r.m > 0).map((r) => `${r.client_id}|${r.month}`));
-  const rows = [...qb, ...bm.filter((r) => !(r.service === 'Bookkeeping' && hasQb.has(`${r.client_id}|${r.month}`)))];
+  const sum = (rows, keep) => { const o = {}; for (const r of rows) if (keep(r)) o[`${r.client_id}|${r.month}`] = (o[`${r.client_id}|${r.month}`] || 0) + r.m; return o; };
+  const qbBy = sum(qb, () => true), bookBy = sum(bm, (r) => r.service === 'Bookkeeping');
+  const qbWins = (k) => (qbBy[k] || 0) > 0 && (qbBy[k] || 0) >= (bookBy[k] || 0);
+  const rows = [...qb.filter((r) => qbWins(`${r.client_id}|${r.month}`)), ...bm.filter((r) => !(r.service === 'Bookkeeping' && qbWins(`${r.client_id}|${r.month}`)))];
   return rows.map((r) => ({
     person: firstName(r.staff), client_id: r.client_id, client: names[r.client_id] || r.client_id,
     month: r.month, service: r.service || 'Unsorted', hours: r.m / 60,

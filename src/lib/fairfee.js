@@ -32,7 +32,7 @@ export function shouldBe({ d, fees, fy, lastDone, minimum = 120 }) {
     const ms = fy.months(start);
     if (ms[ms.length - 1] > lastDone) return null; // not finished
     const txMonths = ms.filter((m) => d.tx[m] != null).length;
-    const bm = ms.reduce((a, m) => a + (d.bmOther[m] || 0), 0);
+    const bm = ms.reduce((a, m) => a + ((d.bmNon || d.bmOther)[m] || 0), 0); // other work; bookkeeping comes from transactions
     if (pace != null) {
       if (txMonths < RULES.minTxMonths) return null;
       const tx = ms.reduce((a, m) => a + (d.tx[m] || 0), 0);

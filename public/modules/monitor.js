@@ -286,7 +286,7 @@ export default {
         ].filter(Boolean).join('\n') : null;
         const sub = h('span', { title: why || null }, since);
         const cls = nw.fee_age_months >= 12 ? 'sub-warn' : null;
-        return box('We charge', null, sub, y.charge, (v) => `£${Math.round(v)}`, cls, { should: y.should });
+        return box('We charge · excl. VAT', null, sub, y.charge, (v) => `£${Math.round(v)}`, cls, { should: y.should });
       }
       const fig = section({ key: 'mon.figures', title: FY.financial ? `Figures · financial years (${FY.span})` : 'Figures · calendar years' });
       fig.body.append(h('div.kpis.kpis-4',
@@ -294,7 +294,7 @@ export default {
 ),
         box('Time spent', nw.hours ? `${num(nw.hours, 1)} h` : '—', subFor('hours'), y.hours, (v) => `${num(v, 0)}h`, null,
 ),
-        box('Turnover', nw.turnover == null ? '—' : money(nw.turnover), subFor('turnover'), y.turnover, kShort),
+        box('Turnover · excl. VAT', nw.turnover == null ? '—' : money(nw.turnover), subFor('turnover'), y.turnover, kShort),
         chargeBox()));
       figures.replaceChildren(fig.el);
 
@@ -341,7 +341,11 @@ export default {
         r.future ? blank() : cell(r, 'qb_hours', r.qb_hours ? Math.round(r.qb_hours * 10) / 10 : '', null, 'QuickBooks time, from the audit log'),
         r.future ? blank() : cell(r, 'hours', r.hours ? Math.round(r.hours * 10) / 10 : (r.hours_source === 'typed' ? 0 : ''), r.hours_source,
           r.hours_source === 'typed' ? `Typed by hand — Bright Manager ${num(r.logged_hours, 1)} h, QuickBooks ${num(r.qb_hours || 0, 1)} h; clear it to use those`
-            : `QuickBooks ${num(r.qb_hours || 0, 1)} h + Bright Manager ${num(r.bm_counted || 0, 1)} h${r.qb_hours && r.logged_hours > r.bm_counted ? ` (its bookkeeping, ${num(r.logged_hours - r.bm_counted, 1)} h, is already in QuickBooks)` : ''}. Type to change`),
+            : r.qb_hours && r.qb_counted && r.logged_hours > r.bm_counted
+              ? `QuickBooks ${num(r.qb_counted, 1)} h + Bright Manager ${num(r.bm_counted, 1)} h. Bookkeeping is in both; QuickBooks has more (Bright Manager ${num(r.logged_hours - r.bm_counted, 1)} h), so it's counted once from QuickBooks. Type to change`
+              : r.qb_hours && !r.qb_counted
+                ? `Bright Manager ${num(r.bm_counted, 1)} h. Bookkeeping is in both; Bright Manager has more (QuickBooks ${num(r.qb_hours, 1)} h), so it's counted once from Bright Manager. Type to change`
+                : `QuickBooks ${num(r.qb_hours || 0, 1)} h + Bright Manager ${num(r.bm_counted || 0, 1)} h. Type to change`),
         r.future ? blank() : cell(r, 'turnover', r.turnover, r.turnover_source, r.turnover_source === 'imported' ? 'From a Profit and Loss — type to change' : 'Turnover excl. VAT, typed by hand'),
         cell(r, 'fee', r.fee, null, r.fee_set_here ? 'New fee from this month' : 'Same as the month before — type to change from this month', r.fee_set_here ? 'charge-in new-fee' : 'charge-in carried'),
         cell(r, 'software', r.software, r.fee_set_here ? 'typed' : null, null, r.fee_set_here ? 'charge-in' : 'charge-in carried'),
@@ -360,7 +364,7 @@ export default {
         h('thead',
           h('tr', h('th', 'Month'), h('th.c', 'Transactions'), h('th.c', { title: 'Logged in Bright Manager' }, 'BM time'), h('th.c', { title: 'Worked out from the QuickBooks audit log' }, 'QB time'),
             h('th.c', { title: 'QuickBooks time + Bright Manager time; bookkeeping logged in both is counted once' }, 'Total time'), h('th.c', 'Turnover (excl. VAT)'),
-            h('th.c.charge.first', 'Fee'), h('th.c.charge', 'Software'), h('th.c.charge.total', 'Total'))),
+            h('th.c.charge.first', { title: 'Excluding VAT, as in the contracts' }, 'Fee (excl. VAT)'), h('th.c.charge', 'Software'), h('th.c.charge.total', 'Total'))),
         h('tbody', rows))),
         h('div.import-actions', saveBtn),
         h('p.note', 'Double-click a figure to change it, then press Enter. New fee: type it in the month it starts (for next year, pick it in the list above) and save; every month after uses it. Data is due within 3 months of each month ending.'));

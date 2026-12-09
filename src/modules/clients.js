@@ -25,7 +25,7 @@ async function loadData(env, id) {
   const doneSteps = {};
   for (const r of steps) (doneSteps[r.fee_id] ||= {})[r.step] = r;
   const by = {};
-  const get = (cid) => (by[cid] ||= { fees: [], hours: {}, loggedHours: {}, unsortedByMonth: {}, tx: {}, txManual: {}, hoursManual: {}, turnover: {}, turnoverImported: {}, qbHours: {}, bmBook: {}, bmOther: {}, lastTimeMonth: null });
+  const get = (cid) => (by[cid] ||= { fees: [], hours: {}, loggedHours: {}, unsortedByMonth: {}, tx: {}, txManual: {}, hoursManual: {}, turnover: {}, turnoverImported: {}, qbHours: {}, bmBook: {}, bmOther: {}, bmNon: {}, qbCounted: {}, lastTimeMonth: null });
   for (const f of fees) {
     const g = get(f.client_id);
     g.fees.push(f);
@@ -47,17 +47,20 @@ async function loadData(env, id) {
     if (r.turnover != null) g.turnover[r.month] = r.turnover;
     if (r.turnover != null && r.turnover_source) g.turnoverImported[r.month] = true;
   }
-  // Total time = QuickBooks time (work in the books) + Bright Manager time (emails, calls, payroll, accounts…).
-  // Work logged in both is counted once: in a month with QuickBooks time, Bright Manager entries sorted as
-  // Bookkeeping are left out, because the QuickBooks log already covers that work. A total typed by hand wins.
+  // Total time = bookkeeping + Bright Manager's other work (emails, calls, payroll, accounts…).
+  // Bookkeeping can be logged twice: in QuickBooks (audit log) and in Bright Manager (entries sorted as Bookkeeping).
+  // It's counted once, taking the larger of the two for the month: time always runs a little under, so we never
+  // cut it further. A total typed by hand wins.
   for (const r of qb) get(r.client_id).qbHours[r.month] = r.h;
   for (const g of Object.values(by)) {
     for (const [m, v] of Object.entries(g.qbTyped || {})) g.qbHours[m] = v; // typed QuickBooks time wins over the audit log
     const months = new Set([...Object.keys(g.loggedHours), ...Object.keys(g.qbHours), ...Object.keys(g.hoursTyped || {})]);
     for (const m of months) {
-      const qbH = g.qbHours[m] || 0, bm = g.loggedHours[m] || 0;
-      g.bmOther[m] = qbH > 0 ? Math.max(0, bm - (g.bmBook[m] || 0)) : bm; // Bright Manager time that's added
-      const total = g.hoursTyped?.[m] ?? qbH + g.bmOther[m];
+      const qbH = g.qbHours[m] || 0, bm = g.loggedHours[m] || 0, book = Math.min(bm, g.bmBook[m] || 0);
+      g.bmNon[m] = bm - book;                                  // Bright Manager work other than bookkeeping
+      g.qbCounted[m] = qbH >= book ? qbH : 0;                  // QuickBooks time used (when it's the larger)
+      g.bmOther[m] = bm - (qbH >= book ? book : 0);            // Bright Manager time used
+      const total = g.hoursTyped?.[m] ?? g.qbCounted[m] + g.bmOther[m];
       if (total) g.hours[m] = total;
     }
   }
@@ -201,7 +204,7 @@ export function register(router) {
       years: yearList,
       transactions: yearList.map((y) => sumYear(d.tx, y)),
       hours: yearList.map((y) => { const v = sumYear(d.hours, y); return v == null ? null : round(v, 1); }),
-      hours_qb: yearList.map((y) => round(sumYear(d.qbHours, y) || 0, 1)),
+      hours_qb: yearList.map((y) => round(sumYear(d.qbCounted, y) || 0, 1)),
       hours_bm: yearList.map((y) => round(sumYear(d.bmOther, y) || 0, 1)),
       turnover: yearList.map((y) => { const v = sumYear(d.turnover, y); return v == null ? null : round(v, 0); }),
       // The monthly charge (fee + software) at the end of each year, or now for this year.
@@ -215,7 +218,7 @@ export function register(router) {
           return [k, { count: ms.length, from: ms[0] || null, to: ms[ms.length - 1] || null }];
         })),
         charge: chargeFor(nowFee), fee_since: nowFee?.from_date || null, fee_age_months: feeAge,
-        hours_qb: round(yMonths.reduce((a, m) => a + (d.qbHours[m] || 0), 0), 1),
+        hours_qb: round(yMonths.reduce((a, m) => a + (d.qbCounted[m] || 0), 0), 1),
         hours_bm: round(yMonths.reduce((a, m) => a + (d.bmOther[m] || 0), 0), 1),
         // Minutes in QuickBooks per transaction: only months that have both.
         min_per_tx: (() => { let t = 0, q = 0; for (const m of yMonths) if (d.tx[m] && d.qbHours[m]) { t += d.tx[m]; q += d.qbHours[m]; } return t >= 20 && q ? round((q * 60) / t, 1) : null; })(),
@@ -278,7 +281,8 @@ export function register(router) {
         hours_source: future ? null : d.hoursManual[m] ? 'typed' : d.loggedHours[m] || d.qbHours[m] ? 'imported' : null,
         logged_hours: round(d.loggedHours[m] || 0, 2),
         qb_hours: d.qbHours[m] ? round(d.qbHours[m], 2) : null,
-        bm_counted: round(d.bmOther[m] || 0, 2), // Bright Manager time added to the total (bookkeeping left out when QuickBooks has time)
+        bm_counted: round(d.bmOther[m] || 0, 2), // Bright Manager time in the total
+        qb_counted: round(d.qbCounted[m] || 0, 2), // QuickBooks time in the total (0 when Bright Manager's bookkeeping is larger)
         turnover: future ? null : d.turnover[m] ?? null,
         turnover_source: d.turnover[m] == null || future ? null : d.turnoverImported[m] ? 'imported' : 'typed',
         fee: f?.monthly ?? null,
@@ -316,9 +320,10 @@ export function register(router) {
       for (const m of ms) {
         const bmH = d.loggedHours[m] || 0, qbH = d.qbHours[m] || 0;
         if (!bmH && !qbH) continue;
-        // QuickBooks time plus Bright Manager time; Bright Manager bookkeeping only when there's no QuickBooks time.
+        // Bookkeeping from whichever source has more that month (QuickBooks or Bright Manager), plus Bright Manager's other work.
         if (qbH) monthsQb++; if (bmH) monthsBm++;
-        const rowsHere = [...qbRows.filter((r) => r.month === m), ...bmRows.filter((r) => r.month === m && !(qbH && r.service === 'Bookkeeping'))];
+        const qbWins = (d.qbCounted[m] || 0) > 0;
+        const rowsHere = [...(qbWins ? qbRows.filter((r) => r.month === m) : []), ...bmRows.filter((r) => r.month === m && !(qbWins && r.service === 'Bookkeeping'))];
         for (const x of rowsHere) {
           const h = x.m / 60, sv = x.service || 'Unsorted', p = firstName(x.staff);
           services[sv] = (services[sv] || 0) + h;
