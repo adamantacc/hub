@@ -49,13 +49,13 @@ export default {
         (state.show !== 'attention' || c.tags.length))
         .sort((a, b) => clientName(a.name).localeCompare(clientName(b.name)));
       title.textContent = String(rows.length);
-      // Row: the name with the client's contact underneath, who works on it, then what needs attention at the end.
-      const head = h('tr', h('th', 'Client'), h('th', 'Works on it'), fees ? h('th.r', 'Needs attention') : null);
+      // Row: the client's name, its contact person (name and email), then what needs attention at the end.
+      const head = h('tr', h('th', 'Client'), h('th', 'Contact'), fees ? h('th.r', 'Needs attention') : null);
       const body = rows.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/${fees ? 'monitor' : 'client'}?id=${c.id}`) },
-        h('td',
-          h('div.client-name', clientName(c.name), c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
-          c.contact_name || c.contact_email ? h('div.client-contact', [c.contact_name, c.contact_email].filter(Boolean).join(' · ')) : null),
-        h('td.cat', c.contact || h('span.muted', '—')),
+        h('td.client-name', clientName(c.name), c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
+        h('td', c.contact_name || c.contact_email
+          ? [h('div', c.contact_name || c.contact_email), c.contact_name && c.contact_email ? h('div.client-contact', c.contact_email) : null].filter(Boolean)
+          : h('span.muted', '—')),
         fees ? h('td.client-tags', c.tags.map((t) => h(`span.flag.todo-tag.${t.cls}`, { title: t.title || null }, t.text))) : null));
       wrap.replaceChildren(rows.length ? h('table.client-list', h('thead', head), h('tbody', body)) : h('p.empty', 'No clients match.'));
     }
