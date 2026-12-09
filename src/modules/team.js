@@ -49,7 +49,8 @@ export function register(router) {
     need(person, 'monitoring');
     const pay = seesPay(person);
     const rows = await timeRows(env, '2000-01', thisMonth());
-    const saved = (await env.DB.prepare('SELECT name, hourly FROM staff_rates').all()).results;
+    const saved = (await env.DB.prepare('SELECT name, hourly, left_at FROM staff_rates').all()).results;
+    const gone = new Set(saved.filter((r) => r.left_at).map((r) => r.name));
     const rates = Object.fromEntries(saved.map((r) => [r.name, r.hourly]));
     const years = [...new Set(rows.map((r) => r.month.slice(0, 4)))].sort();
     const asked = url.searchParams.get('year');
@@ -61,7 +62,7 @@ export function register(router) {
     const names = [...new Set([...Object.keys(hours), ...saved.map((r) => r.name)])]
       .sort((a, b) => (hours[b] || 0) - (hours[a] || 0) || a.localeCompare(b));
     const allTime = new Set(rows.map((r) => r.person));
-    const people = names.map((n) => ({ name: n, ...(pay ? { hourly: rates[n] ?? null } : {}), in_timesheets: allTime.has(n) }));
+    const people = names.map((n) => ({ name: n, ...(pay ? { hourly: rates[n] ?? null } : {}), in_timesheets: allTime.has(n), left: gone.has(n) }));
     const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).filter((m) => m <= thisMonth());
     const table = months.map((m) => {
       const here = inYear.filter((r) => r.month === m);
@@ -73,8 +74,9 @@ export function register(router) {
     });
     const total = { hours: round(table.reduce((a, r) => a + r.hours, 0), 1), ...(pay ? { value: table.reduce((a, r) => a + r.value, 0) } : {}),
       people: Object.fromEntries(names.map((n) => [n, round(hours[n] || 0, 1)])) };
-    const missing = pay ? Object.keys(hours).filter((n) => rates[n] == null) : [];
-    return json({ sees_pay: pay, year, years, now: thisMonth(), people, months: table, total, rates_missing: missing });
+    const missing = pay ? Object.keys(hours).filter((n) => rates[n] == null && !gone.has(n)) : [];
+    const left = pay ? saved.filter((r) => r.left_at).map((r) => r.name).sort() : [];
+    return json({ sees_pay: pay, year, years, now: thisMonth(), people, months: table, total, rates_missing: missing, left });
   });
 
   // ---- Add someone by hand (before they've logged time) ----
@@ -84,8 +86,21 @@ export function register(router) {
     const name = String((await body(request)).name || '').trim().split(/\s+/)[0];
     if (!name) return json({ error: 'Enter a first name, as in the timesheets' }, 400);
     const n = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
-    await env.DB.prepare('INSERT OR IGNORE INTO staff_rates (name, hourly, updated_at, updated_by) VALUES (?, NULL, datetime(\'now\'), ?)').bind(n, person.email).run();
+    // Adding someone who had left brings them back, with their hourly cost.
+    await env.DB.prepare("INSERT INTO staff_rates (name, hourly, updated_at, updated_by) VALUES (?, NULL, datetime('now'), ?) ON CONFLICT (name) DO UPDATE SET left_at = NULL, updated_at = excluded.updated_at, updated_by = excluded.updated_by")
+      .bind(n, person.email).run();
     return json({ ok: true, name: n });
+  });
+
+  // ---- Someone no longer works here: off the Hourly cost list. Their past hours and cost stay in Month by month. ----
+  router.add('DELETE', '/api/team/person/:name', async ({ env, params, person }) => {
+    need(person, 'monitoring');
+    if (!seesPay(person)) return json({ error: 'Only the owner and admins can remove people here' }, 403);
+    const name = decodeURIComponent(params.name || '').trim();
+    if (!name) return json({ error: 'Name missing' }, 400);
+    await env.DB.prepare("INSERT INTO staff_rates (name, hourly, left_at, updated_at, updated_by) VALUES (?, NULL, datetime('now'), datetime('now'), ?) ON CONFLICT (name) DO UPDATE SET left_at = excluded.left_at, updated_at = excluded.updated_at, updated_by = excluded.updated_by")
+      .bind(name, person.email).run();
+    return json({ ok: true });
   });
 
   // ---- Hourly cost (owner and admins only) ----

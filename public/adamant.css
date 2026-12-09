@@ -551,3 +551,9 @@ th.pk-col .pk-small { white-space: nowrap; margin-top: 2px; }
 table.pk-matrix th.pk-col { width: 14%; }
 td.pk-service { white-space: nowrap; }
 th.pk-col .pl-ed { min-width: 0; }
+/* Team: remove someone who left (× on hover), bring them back */
+table.team-rates td.actions { width: 32px; text-align: right; }
+table.team-rates .icon-btn.del { visibility: hidden; }
+table.team-rates tr:hover .icon-btn.del { visibility: visible; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.team-left { margin-top: 10px; }

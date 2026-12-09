@@ -46,6 +46,14 @@ export default {
       try { await api('/api/team/person', { method: 'POST', body: v }); await reload(); } catch (e) { toast(e.message); }
     };
 
+    const removePerson = async (p) => {
+      if (!confirm(`Remove ${p.name}? Use this when someone no longer works here. Their past hours stay in Month by month, and you can bring them back any time.`)) return;
+      try { await api(`/api/team/person/${encodeURIComponent(p.name)}`, { method: 'DELETE' }); toast(`${p.name} removed`); await reload(); } catch (e) { toast(e.message); }
+    };
+    const bringBack = async (name) => {
+      try { await api('/api/team/person', { method: 'POST', body: { name } }); toast(`${name} is back`); await reload(); } catch (e) { toast(e.message); }
+    };
+
     function draw() {
       const pay = d.sees_pay;
       const parts = [];
@@ -53,9 +61,12 @@ export default {
       if (pay) {
         const rs = section({ key: 'team.rates', title: 'Hourly cost', tools: h('button.btn.small', { onclick: addPerson }, 'Add a person') });
         rs.body.append(
-          h('p.note', 'What an hour of each person costs the firm. Click to change. Everyone in the timesheets appears here by themselves; they don’t need a login. Only the owner and admins see this.'),
-          h('div.table-wrap', h('table.team-rates', h('thead', h('tr', h('th', 'Name'), h('th', 'Hourly cost'))),
-            h('tbody', d.people.map((p) => h('tr', h('td', p.name, p.in_timesheets ? null : h('span.muted', ' · no time yet')), rateCell(p)))))));
+          h('p.note', 'What an hour of each person costs the firm. Click to change. Everyone in the timesheets appears here by themselves; they don’t need a login. Remove people who no longer work here with ×. Only the owner and admins see this.'),
+          h('div.table-wrap', h('table.team-rates', h('thead', h('tr', h('th', 'Name'), h('th', 'Hourly cost'), h('th'))),
+            h('tbody', d.people.filter((p) => !p.left).map((p) => h('tr', h('td', p.name, p.in_timesheets ? null : h('span.muted', ' · no time yet')), rateCell(p),
+              h('td.actions', h('button.icon-btn.del', { title: `Remove ${p.name}`, onclick: () => removePerson(p) }, '×'))))))));
+        if (d.left.length) rs.body.append(h('p.note.team-left', 'No longer here: ',
+          d.left.map((n, i) => [i ? ', ' : '', n, ' ', h('button.link-btn', { onclick: () => bringBack(n) }, 'bring back')])));
         parts.push(rs.el);
       }
       // ---- Month by month ----
