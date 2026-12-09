@@ -158,11 +158,12 @@ export function section({ key, title, tools, closed = false }) {
     el.classList.toggle('closed');
     store.set(`sec.${key}`, el.classList.contains('closed'));
   };
+  // The whole header line opens and closes the section; the tools on it (period pickers, arrows) keep their own clicks.
   el.append(
-    h('div.section-head',
-      h('button.section-title', { type: 'button', onclick: toggle }, title, count),
+    h('div.section-head', { onclick: (e) => { if (!e.target.closest('.section-tools')) toggle(); } },
+      h('button.section-title', { type: 'button' }, title, count),
       tools && h('div.section-tools.filters', tools),
-      h('button.chev-btn', { type: 'button', onclick: toggle, 'aria-label': `Show or hide ${title}` }, h('span.chev', '▾'))),
+      h('button.chev-btn', { type: 'button', 'aria-label': `Show or hide ${title}` }, h('span.chev', '▾'))),
     body
   );
   return { el, body, count };

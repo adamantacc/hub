@@ -489,3 +489,5 @@ tr.selected td { background: var(--hover); }
 td.r.editable { cursor: text; }
 .section.details-fold.closed { margin-bottom: 14px; }
 .todo-tag.green { background: var(--mint); color: var(--mint-ink); }
+.section-head { cursor: pointer; }
+.section-head .section-tools { cursor: default; }
