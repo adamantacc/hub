@@ -6,7 +6,22 @@ import { canSee } from '../app.js';
 
 // Status tags: every point from the client card's To do, coloured the same way, plus a new or kept fee.
 const LEVEL = { red: 'red', amber: 'amber', blue: 'blue', grey: 'grey', note: 'grey' };
-const SHORT = { 'Add the current fee in the month table': 'Add fee' };
+// Short labels for the list; the full point shows on hover and in the client card's To do.
+const short = (t) => {
+  if (/^Add the current fee/.test(t)) return 'Add fee';
+  if (/^Raise fee/.test(t)) return 'Raise fee';
+  if (/^Check fee/.test(t)) return 'Check fee';
+  if (/^Contract not signed/.test(t)) return 'Sign contract';
+  if (/^Contract needs updating/.test(t)) return 'Update contract';
+  if (/^Contract status not recorded/.test(t)) return 'Add contract';
+  if (/^Add data/.test(t)) return 'Add data';
+  if (/isn.t sorted/.test(t)) return 'Sort time';
+  if (/^Inform the client/.test(t)) return 'Inform client';
+  if (/^Update invoicing/.test(t)) return 'Update invoicing';
+  const w = t.match(/^Work (−|-)?(\d+)%/);
+  if (w) return `Work −${w[2]}%`;
+  return t.split(':')[0];
+};
 
 export default {
   id: 'clients',
@@ -21,8 +36,14 @@ export default {
       const s = status[c.id];
       if (!s) return [];
       const out = [];
-      if (s.health.level === 'actioned' || s.health.level === 'reviewed') out.push({ cls: s.health.level === 'actioned' ? 'blue' : 'grey', text: s.health.label, title: s.health.reasons.join('\n') });
-      for (const a of s.actions || []) out.push({ cls: LEVEL[a.level] || 'grey', text: SHORT[a.text] || a.text });
+      if (s.health.level === 'actioned') out.push({ cls: 'blue', text: 'New fee', title: s.health.label });
+      if (s.health.level === 'reviewed') out.push({ cls: 'grey', text: 'Fee kept', title: s.health.label });
+      for (const a of s.actions || []) {
+        const text = short(a.text);
+        const same = out.find((x) => x.text === text);
+        if (same) same.title += `\n${a.text}`;
+        else out.push({ cls: LEVEL[a.level] || 'grey', text, title: a.text });
+      }
       return out;
     };
     const rows0 = data.clients.map((c) => ({ ...c, tags: tagsOf(c) }));
