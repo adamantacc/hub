@@ -539,3 +539,15 @@ table.pk-matrix .pk-name .icon-btn.del, table.pk-matrix .pk-svc-edit .icon-btn.d
 table.pk-matrix th.pk-col:hover .icon-btn.del, table.pk-matrix tr:hover .pk-svc-edit .icon-btn.del { visibility: visible; }
 .pk-name { position: relative; }
 .pk-name .icon-btn.del { position: absolute; right: -6px; }
+/* Price list: plain text, double-click to edit */
+.pl-ed { display: inline-block; min-width: 24px; min-height: 1.3em; }
+.pl-ed.editable { cursor: text; }
+.pl-ed .cell-edit { width: 100%; min-width: 90px; }
+td.pl-price .pl-ed .cell-edit, th.pk-col .cell-edit { width: 90px; }
+th.pk-col .pk-name { font-size: 15px; }
+th.pk-col .pk-small, th.pk-col .pk-band { display: block; text-align: center; }
+th.pk-col .pk-band { margin-top: 6px; font-size: 13px; color: var(--ink); font-weight: 400; }
+th.pk-col .pk-small { white-space: nowrap; margin-top: 2px; }
+table.pk-matrix th.pk-col { width: 14%; }
+td.pk-service { white-space: nowrap; }
+th.pk-col .pl-ed { min-width: 0; }

@@ -1,7 +1,6 @@
 // Business › Price list: hourly rates, packages (a column each, ticks for what's included), separate services, extras, software, one-off services.
-// Owner and admin can edit; everything saves as you type. Package prices are worked out from the hours and the rates.
-import { api, h, toast, section, formDialog } from '../lib.js';
-import { monthName } from './format.js';
+// Owner and admin double-click a value to change it. Package prices are worked out from the hours and the rates.
+import { api, h, toast, section, formDialog, editable } from '../lib.js';
 
 const UNITS = ['per hour', 'per month', 'per quarter', 'per year', 'per person a month', 'per run', 'one-off'];
 const COUNTED = ['QuickBooks payments', 'Client details', 'Agreed with client'];
@@ -15,7 +14,7 @@ export default {
   async render(el) {
     let data = await api('/api/prices');
     el.append(h('div.page-head', h('h1.page-title', 'Price list')),
-      h('p.sub', data.can_edit ? 'Draft prices from the pricing proposal. Change anything and it saves straight away.' : 'Only the owner and admin can change prices.'));
+      h('p.sub', data.can_edit ? 'Draft prices from the pricing proposal. Double-click a value to change it. All prices exclude VAT.' : 'Only the owner and admin can change prices. All prices exclude VAT.'));
     const body = h('div');
     el.append(body);
 
@@ -27,22 +26,20 @@ export default {
     const items = (sec) => data.items.filter((x) => x.section === sec);
     const byKey = (k) => data.items.find((x) => x.key === k)?.price;
 
-    // Small editing helpers. Read-only people see plain text.
-    const num = (it, field, { placeholder = '—', redraw = false, width } = {}) => data.can_edit
-      ? h('input.input.cell-num', { value: it[field] ?? '', placeholder, inputmode: 'decimal', style: width ? `width:${width}` : null, onchange: (e) => save(it, field, e.target.value, redraw) })
-      : h('span', it[field] ?? '—');
-    const txt = (it, field, placeholder = '') => data.can_edit && !(field === 'name' && it.key)
-      ? h('input.input.pl-note', { value: it[field] || '', placeholder, onchange: (e) => save(it, field, e.target.value) })
-      : h('span', it[field] || '');
-    const pick = (it, field, options) => data.can_edit
-      ? h('select.input.pl-unit', { onchange: (e) => save(it, field, e.target.value) },
-          [...new Set([...options, it[field]].filter(Boolean))].map((u) => h('option', { value: u, selected: u === it[field] }, u)))
-      : h('span.cat', it[field] || '');
-    const price = (it) => it.unit === '%' ? (data.can_edit
-      ? h('span.pl-price-in', h('input.input.cell-num', { value: it.price ?? '', inputmode: 'decimal', onchange: (e) => save(it, 'price', e.target.value, true) }), h('span.pl-pound', { style: 'margin:0 0 0 6px' }, '%'))
-      : h('span', `${it.price ?? '—'}%`)) : data.can_edit
-      ? h('span.pl-price-in', h('span.pl-pound', '£'), h('input.input.cell-num', { value: it.price ?? '', placeholder: 'to be set', inputmode: 'decimal', onchange: (e) => save(it, 'price', e.target.value, it.section === 'rates') }))
-      : h('span', it.price == null ? h('span.muted', 'to be set') : gbp(it.price));
+    // Plain text everywhere; owner and admin double-click a value to change it (Enter saves, Esc cancels).
+    if (!document.getElementById('pl-units')) document.body.append(
+      h('datalist#pl-units', UNITS.map((u) => h('option', { value: u }))),
+      h('datalist#pl-counted', COUNTED.map((u) => h('option', { value: u }))));
+    const ed = (it, field, shown, { placeholder = '', list, value } = {}) => {
+      const el = h('span.pl-ed', shown);
+      if (data.can_edit && !(field === 'name' && it.key)) editable(el, { value: value ?? (it[field] == null ? '' : String(it[field])), placeholder, list }, (v) => save(it, field, v, true));
+      return el;
+    };
+    const muted = (t) => h('span.muted', t);
+    const num = (it, field, { placeholder = '—' } = {}) => ed(it, field, it[field] ?? muted(placeholder), { placeholder });
+    const txt = (it, field, placeholder = '') => ed(it, field, it[field] || (data.can_edit && placeholder ? muted('') : ''), { placeholder });
+    const pick = (it, field, options) => ed(it, field, it[field] || '', { list: options === COUNTED ? 'pl-counted' : 'pl-units' });
+    const price = (it) => ed(it, 'price', it.price == null ? muted('to be set') : it.unit === '%' ? `${it.price}%` : gbp(it.price), { placeholder: it.unit === '%' ? '%' : '£' });
     const remove = (it) => (data.can_edit && !it.key ? h('button.icon-btn.del', { title: 'Remove', onclick: async () => {
       if (!confirm(`Remove ${it.name}?`)) return;
       try { await api(`/api/prices/${it.id}`, { method: 'DELETE' }); await reload(); } catch (e) { toast(e.message); }
@@ -101,15 +98,27 @@ export default {
         td.append(menu);
         setTimeout(() => document.addEventListener('click', function off(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', off); } }), 0);
       }
+      // Transactions a month, written out: "Up to 20", "21–40", "151 or more". Double-click to change, e.g. 21-40 or 151+.
+      const bandText = (p) => p.tx_to == null ? `${p.tx_from ?? 0} or more` : !p.tx_from ? `Up to ${p.tx_to}` : `${p.tx_from}–${p.tx_to}`;
+      const band = (p) => {
+        const el = h('span.pl-ed', bandText(p));
+        if (data.can_edit) editable(el, { value: p.tx_to == null ? `${p.tx_from ?? 0}+` : `${p.tx_from ?? 0}-${p.tx_to}`, placeholder: 'e.g. 21-40 or 151+' }, async (v) => {
+          const m = v.replace(/\s/g, '').match(/^(\d+)(?:[-–](\d*)|\+)?$/);
+          if (!m) throw new Error('Write it like 21-40, or 151+ for no upper limit');
+          const to = m[2] ? Number(m[2]) : (v.includes('+') || v.match(/[-–]$/) ? null : Number(m[1]));
+          await api(`/api/prices/${p.id}`, { method: 'PUT', body: { tx_from: Number(m[1]), tx_to: to ?? '' } });
+          p.tx_from = Number(m[1]); p.tx_to = to; toast('Saved'); draw();
+        });
+        return el;
+      };
       const head = h('tr', h('th'), packs.map((p) => {
         const s = packagePrice(p, std), d = packagePrice(p, disc);
         return h('th.pk-col',
           h('div.pk-name', txt(p, 'name'), remove(p)),
-          h('div.pk-band', num(p, 'tx_from', { redraw: true, width: '46px' }), h('span.muted', '–'), num(p, 'tx_to', { placeholder: 'no limit', redraw: true, width: '62px' })),
-          h('div.pk-price', s == null ? h('span.muted', 'quoted') : gbp(s)),
-          h('div.pk-small', d == null ? '\u00a0' : `${gbp(d)} discounted`),
-          h('div.pk-small', h('span', 'Hours '), num(p, 'hours', { placeholder: 'quoted', redraw: true, width: '54px' })),
-          h('div.pk-small', `${p.clients ?? 0} clients now`));
+          h('div.pk-band', band(p)), h('div.pk-small', 'transactions a month'),
+          h('div.pk-price', s == null ? muted('quoted') : gbp(s)),
+          h('div.pk-small', d == null ? ' ' : `${gbp(d)} discounted`),
+          h('div.pk-small', p.hours == null ? num(p, 'hours', { placeholder: 'hours quoted' }) : h('span', num(p, 'hours'), ' hours a month')));
       }));
       const rows = [];
       for (const g of groups) {
@@ -120,17 +129,16 @@ export default {
           h('td.pk-service', data.can_edit ? h('span.pk-svc-edit', txt(sv, 'name'), remove(sv)) : sv.name),
           packs.map((p) => {
             const td = h('td.pk-cell', shown(inc(p, sv)));
-            if (data.can_edit) { td.classList.add('editable'); td.onclick = (e) => { if (!e.target.closest('.inc-menu')) cellMenu(td, p, sv); }; }
+            if (data.can_edit) { td.classList.add('editable'); td.title = 'Double-click to change'; td.ondblclick = (e) => { if (!e.target.closest('.inc-menu')) cellMenu(td, p, sv); }; }
             return td;
           })));
       }
       pk.body.append(
-        h('p.note.pl-hint', data.can_edit ? 'A column per package, chosen by transactions a month. Click a cell to set Included, Not included, or a limit (up to N).' : 'A column per package, chosen by transactions a month.'),
+        h('p.note.pl-hint', data.can_edit ? 'A column per package, chosen by transactions a month. Double-click a cell to set Included, Not included, or a limit (up to N).' : 'A column per package, chosen by transactions a month.'),
         h('div.table-wrap', h('table.pricelist.pk-matrix', h('thead', head), h('tbody', rows))),
         data.can_edit ? h('div', { style: 'margin-top:8px' }, addBtnLabel('included', 'Add a service', 'Add a service to the packages')) : null,
         h('p.note', { style: 'margin-top:8px' },
-          `Price = hours × rate (standard ${gbp(std)}/h, discounted ${gbp(disc)}/h), never below the ${gbp(min)} minimum. `,
-          `Clients now: by average transactions a month, ${monthName(data.period.from)} – ${monthName(data.period.to)} (${data.clients_with_data} clients with figures).`));
+          `Price = hours × rate (standard ${gbp(std)}/h, discounted ${gbp(disc)}/h), never below the ${gbp(min)} minimum.`));
       body.append(pk.el);
 
       // ---- Separate services: each service's own price when ordered without a package ----
