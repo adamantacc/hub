@@ -6,10 +6,9 @@ import { ENTITY, clientName } from './format.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** One line for the folded Details: contact, email, who works on it, year end. */
+/** The folded Details line: just the client's contact person, as a quick check it's the right client. */
 export function detailsSummary(c) {
-  return [c.contact_name, c.contact_email, c.contact && `Works on it: ${c.contact}`, c.year_end_month ? `Year end ${MONTHS[c.year_end_month - 1]}` : null]
-    .filter(Boolean).join(' · ') || 'Add contact details';
+  return c.contact_name || 'Add contact details';
 }
 
 /** The details fields. Each change saves as soon as you leave the field; onChange(c) runs after. */
