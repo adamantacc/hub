@@ -497,3 +497,7 @@ td.r.editable { cursor: text; }
 .nav-bottom a.who-link.on { font-weight: 550; }
 /* To do: its title sits on a line like every other section */
 .todo-box .todo-head { border-bottom: 1px solid var(--line-2); padding-bottom: 8px; margin-bottom: 14px; min-height: 25px; }
+/* Team and Business overview: three summary boxes; a total row; money lost in rose */
+.kpis.team-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 22px; }
+tr.total-row td { font-weight: 600; border-top: 1px solid var(--line-2); }
+.kpi-value.bad, td .neg { color: var(--rose-ink); }

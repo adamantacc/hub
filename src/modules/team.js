@@ -47,7 +47,90 @@ function window12() {
   return { months, now, from: months[0], to: now };
 }
 
+const ratesOf = async (env) => Object.fromEntries((await env.DB.prepare('SELECT name, hourly FROM staff_rates').all()).results.map((r) => [r.name, r.hourly]));
+
 export function register(router) {
+  // ---- Team by month: each person's hours and timesheet value (hours × hourly cost) for one month,
+  //      the same for the months around it, and every year. Timesheet value is an estimate of the work
+  //      recorded, not what anyone is paid. ----
+  router.add('GET', '/api/team/months', async ({ env, person, url }) => {
+    need(person, 'monitoring');
+    const pay = seesPay(person);
+    const rows = await timeRows(env, '2000-01', thisMonth());
+    const rates = pay ? await ratesOf(env) : {};
+    const value = (r) => (pay && rates[r.person] != null ? r.hours * rates[r.person] : 0);
+    const byMonth = {}, byYear = {}, people = {};
+    for (const r of rows) {
+      const m = (byMonth[r.month] ||= { hours: 0, value: 0, people: {} });
+      m.hours += r.hours; m.value += value(r);
+      const p = (m.people[r.person] ||= { hours: 0, clients: new Set() });
+      p.hours += r.hours; p.clients.add(r.client_id);
+      const y = (byYear[r.month.slice(0, 4)] ||= { hours: 0, value: 0 });
+      y.hours += r.hours; y.value += value(r);
+      people[r.person] = true;
+    }
+    const months = Object.keys(byMonth).sort();
+    const asked = url.searchParams.get('month');
+    const lastDone = monthsBack(thisMonth(), 1);
+    const month = asked && /^\d{4}-\d{2}$/.test(asked) ? asked : lastDone;
+    const one = (m) => { const x = byMonth[m]; return { month: m, hours: round(x?.hours || 0, 1), value: pay ? Math.round(x?.value || 0) : undefined }; };
+    const last12 = Array.from({ length: 12 }, (_, i) => monthsBack(lastDone, 11 - i));
+    const sum12 = last12.reduce((a, m) => ({ hours: a.hours + (byMonth[m]?.hours || 0), value: a.value + (byMonth[m]?.value || 0) }), { hours: 0, value: 0 });
+    const sel = byMonth[month]?.people || {};
+    const table = Object.entries(sel).map(([name, x]) => ({
+      name, hours: round(x.hours, 1), clients: x.clients.size,
+      ...(pay ? { hourly: rates[name] ?? null, value: rates[name] == null ? null : Math.round(x.hours * rates[name]) } : {}),
+    })).sort((a, b) => b.hours - a.hours);
+    const missing = pay ? Object.keys(people).filter((n) => rates[n] == null) : [];
+    return json({
+      sees_pay: pay, month, first: months[0] || month, last: thisMonth(), now: thisMonth(),
+      selected: one(month), previous: one(monthsBack(month, 1)),
+      average: { hours: round(sum12.hours / 12, 1), value: pay ? Math.round(sum12.value / 12) : undefined, from: last12[0], to: lastDone },
+      table,
+      years: Object.entries(byYear).sort().map(([y, x]) => ({ year: y, hours: round(x.hours, 1), value: pay ? Math.round(x.value) : undefined })),
+      rates_missing: missing,
+    });
+  });
+
+  // ---- Business overview: what clients pay against the timesheet value of the work for them ----
+  router.add('GET', '/api/business', async ({ env, person }) => {
+    need(person, 'monitoring');
+    if (!seesPay(person)) return json({ error: 'Only the owner and admins see this' }, 403);
+    const lastDone = monthsBack(thisMonth(), 1);
+    const from = monthsBack(lastDone, 11);
+    const [rows, rates, clients, fees] = await Promise.all([
+      timeRows(env, from, lastDone), ratesOf(env),
+      env.DB.prepare("SELECT id, name FROM clients WHERE status = 'Active'").all().then((x) => x.results),
+      env.DB.prepare('SELECT client_id, from_date, monthly, software FROM fees ORDER BY from_date').all().then((x) => x.results),
+    ]);
+    const feeNow = {};
+    for (const f of fees) if (f.from_date.slice(0, 7) <= thisMonth()) feeNow[f.client_id] = f;
+    const by = {};
+    for (const r of rows) {
+      const c = (by[r.client_id] ||= { hours: 0, value: 0, unpriced: 0 });
+      c.hours += r.hours;
+      if (rates[r.person] != null) c.value += r.hours * rates[r.person]; else c.unpriced += r.hours;
+    }
+    const list = clients.map((c) => {
+      const t = by[c.id] || { hours: 0, value: 0, unpriced: 0 };
+      const fee = feeNow[c.id] ? feeNow[c.id].monthly : null;
+      const value = t.value / 12;
+      return { id: c.id, name: c.name, fee, hours: round(t.hours / 12, 1), value: Math.round(value), left: fee == null ? null : Math.round(fee - value), unpriced: round(t.unpriced / 12, 1) };
+    }).filter((c) => c.fee != null || c.hours > 0);
+    // Totals compare like with like: fees against the work for the clients that have a fee. Clients with no fee recorded yet
+    // are shown on their own, so a missing fee doesn't look like a loss.
+    const withFee = list.filter((c) => c.fee != null), noFee = list.filter((c) => c.fee == null);
+    const tot = withFee.reduce((a, c) => ({ fee: a.fee + c.fee, value: a.value + c.value, hours: a.hours + c.hours }), { fee: 0, value: 0, hours: 0 });
+    const nf = noFee.reduce((a, c) => ({ value: a.value + c.value, hours: a.hours + c.hours }), { value: 0, hours: 0 });
+    return json({
+      from, to: lastDone, clients: list,
+      total: { fee: Math.round(tot.fee), value: Math.round(tot.value), hours: round(tot.hours, 1), left: Math.round(tot.fee - tot.value) },
+      no_fee: { clients: noFee.length, value: Math.round(nf.value), hours: round(nf.hours, 1) },
+      clients_with_fee: withFee.length, clients_total: list.length,
+      rates_missing: [...new Set(rows.filter((r) => rates[r.person] == null).map((r) => r.person))],
+    });
+  });
+
   // ---- Everyone: hours this month and over the last 12 months, clients, hourly cost ----
   router.add('GET', '/api/team', async ({ env, person }) => {
     need(person, 'monitoring');
