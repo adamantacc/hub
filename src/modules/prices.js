@@ -6,7 +6,8 @@ import { need } from '../auth.js';
 export async function priceBasics(env) {
   const rows = (await env.DB.prepare('SELECT key, price FROM price_items WHERE key IS NOT NULL').all()).results;
   const by = Object.fromEntries(rows.map((r) => [r.key, r.price]));
-  return { standard: by.rate_standard ?? 100, discounted: by.rate_discounted ?? 75, minimum: by.minimum_fee ?? 120, software: by.software_qb ?? null };
+  return { standard: by.rate_standard ?? 100, discounted: by.rate_discounted ?? 75, minimum: by.minimum_fee ?? 120, software: by.software_qb ?? null,
+    threshold: by.turnover_threshold ?? null, uplift: by.turnover_uplift ?? 0 };
 }
 
 const SECTIONS = ['rates', 'packages', 'addons', 'software', 'oneoff'];

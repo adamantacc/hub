@@ -271,19 +271,17 @@ export default {
       function chargeBox() {
         const sb = nw.should || {}, fyL = (yy) => (FY.financial ? `FY ${yearLabel(yy)}` : yy);
         const since = nw.fee_since ? `since ${monthName(nw.fee_since.slice(0, 7))} · unchanged ${ageText(nw.fee_age_months)}` : 'no fee recorded';
-        const has = sb.charge != null && nw.charge != null;
-        const wb = sb.work_base, wy = sb.work_year;
+        const has = sb.charge != null;
+        // How the should-be fee was worked out, shown on hover (rules in src/lib/fairfee.js).
         const why = has ? [
-          `Work in ${fyL(sb.base)} (the year the fee was based on): ${num(wb.total, 0)} h`,
-          wb.tx != null ? `  ${num(wb.tx)} transactions × ${num(nw.pace, 1)} min = ${num(wb.book, 0)} h + Bright Manager ${num(wb.bm, 0)} h` : null,
-          `Work in ${fyL(sb.year)} (latest full year): ${num(wy.total, 0)} h`,
-          wy.tx != null ? `  ${num(wy.tx)} transactions × ${num(nw.pace, 1)} min = ${num(wy.book, 0)} h + Bright Manager ${num(wy.bm, 0)} h` : null,
-          `Work ×${sb.ratio} → £${sb.fee} × ${sb.ratio} = £${Math.round(sb.fee * sb.ratio)}`,
-          sb.uncapped ? `Capped at +50% at a time: £${sb.monthly} (work alone suggests £${sb.uncapped})` : null,
-          sb.held ? 'Change too small to act on (under 10%, or a fall under 25%) — the fee stays' : null,
-          sb.floored ? 'Raised to the minimum fee' : null,
-          sb.software ? 'Software is added as it is.' : null,
-        ].filter(Boolean).join('\n') : null;
+          `Should be ${money(sb.charge)} a month, excl. VAT:`,
+          `• ${num(sb.hours_year, 1)} h a year (${monthName(sb.from)} – ${monthName(sb.to)}, averaged)`,
+          sb.factor !== 1 ? `• bookkeeping ${num(sb.book_year, 1)} h × ${sb.factor} for the transaction trend (${num(sb.tx12)} in the last 12 months, ${num(sb.tx_avg)} a year on average) → ${num(sb.year_hours, 1)} h` : null,
+          `• ${num(sb.year_hours, 1)} h × £${sb.rate}/h ÷ 12 = ${money(sb.cost)} a month`,
+          sb.uplift ? `• turnover ${money(sb.turnover)} a year, over ${money(sb.threshold)}: +${sb.uplift}%` : null,
+          sb.floored ? '• raised to the minimum fee' : null,
+          sb.software ? `• software ${money(sb.software)} added as it is` : null,
+        ].filter(Boolean).join('\n') : sb.reason === 'little_data' ? 'Should be: fewer than 12 months of time recorded, so no figure yet' : null;
         const sub = h('span', { title: why || null }, since);
         const cls = nw.fee_age_months >= 12 ? 'sub-warn' : null;
         return box('We charge · excl. VAT', null, sub, y.charge, (v) => `£${Math.round(v)}`, cls, { should: y.should });

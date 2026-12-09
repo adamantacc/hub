@@ -38,7 +38,9 @@ export default {
       ? h('select.input.pl-unit', { onchange: (e) => save(it, field, e.target.value) },
           [...new Set([...options, it[field]].filter(Boolean))].map((u) => h('option', { value: u, selected: u === it[field] }, u)))
       : h('span.cat', it[field] || '');
-    const price = (it) => data.can_edit
+    const price = (it) => it.unit === '%' ? (data.can_edit
+      ? h('span.pl-price-in', h('input.input.cell-num', { value: it.price ?? '', inputmode: 'decimal', onchange: (e) => save(it, 'price', e.target.value, true) }), h('span.pl-pound', { style: 'margin:0 0 0 6px' }, '%'))
+      : h('span', `${it.price ?? '—'}%`)) : data.can_edit
       ? h('span.pl-price-in', h('span.pl-pound', '£'), h('input.input.cell-num', { value: it.price ?? '', placeholder: 'to be set', inputmode: 'decimal', onchange: (e) => save(it, 'price', e.target.value, it.section === 'rates') }))
       : h('span', it.price == null ? h('span.muted', 'to be set') : gbp(it.price));
     const remove = (it) => (data.can_edit && !it.key ? h('button.icon-btn.del', { title: 'Remove', onclick: async () => {
@@ -61,9 +63,9 @@ export default {
 
       // ---- Hourly rates ----
       const r = section({ key: 'prices.rates', title: 'Hourly rates' });
-      r.body.append(h('p.note.pl-hint', 'Each client is on the standard or the discounted rate (set in Client details). Package prices are worked out from these.'),
+      r.body.append(h('p.note.pl-hint', 'Each client is on the standard or the discounted rate (set in the client’s Details). The should-be fee on each client card is the client’s hours × its rate, plus the turnover uplift for clients at or above the threshold.'),
         table([['Rate'], ['Price', 'r'], ['Per'], ['Note']], items('rates').map((it) => h('tr',
-          h('td.pl-name', it.name), h('td.r.pl-price', price(it)), h('td', pick(it, 'unit', UNITS)), h('td', txt(it, 'note', 'Note'))))));
+          h('td.pl-name', it.name), h('td.r.pl-price', price(it)), h('td', it.key?.startsWith('turnover_') ? h('span.cat', it.unit === '%' ? 'on top' : it.unit) : pick(it, 'unit', UNITS)), h('td', txt(it, 'note', 'Note'))))));
       body.append(r.el);
 
       // ---- Packages ----
@@ -103,7 +105,7 @@ export default {
       const sw = section({ key: 'prices.software', title: 'Software' });
       sw.body.append(h('p.note.pl-hint', 'Its own line on the invoice, when Adamant pays for the software. If this goes up, clients paying less get a To do.'),
         table([['Software'], ['Price', 'r'], ['Per'], ['Note']], items('software').map((it) => h('tr',
-          h('td.pl-name', it.name), h('td.r.pl-price', price(it)), h('td', pick(it, 'unit', UNITS)), h('td', txt(it, 'note', 'Note'))))));
+          h('td.pl-name', it.name), h('td.r.pl-price', price(it)), h('td', it.key?.startsWith('turnover_') ? h('span.cat', it.unit === '%' ? 'on top' : it.unit) : pick(it, 'unit', UNITS)), h('td', txt(it, 'note', 'Note'))))));
       body.append(sw.el);
 
       // ---- One-off services ----

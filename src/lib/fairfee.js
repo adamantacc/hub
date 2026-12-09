@@ -1,98 +1,84 @@
-// "Should be" fee: what the monthly fee would be if it had kept pace with the work since it was set.
-// No price list is used — only the client's own history. The rules are written out for staff in
-// the doc "How the should be fee works" (https://claude.ai/artifact/CVHaJuHyrgNKpDsGrVKbMH); keep the two in step.
+// "Should be" fee: what our work for the client costs at our hourly rate — the monthly fee we should charge.
+// Worked out from the client's own time and figures; it does not depend on the fee they pay now.
+// The rules are written out for staff in the doc "How the should be fee works"
+// (https://claude.ai/artifact/CVHaJuHyrgNKpDsGrVKbMH); keep the two in step.
 //
-//   work in a year  = transactions × this client's minutes per transaction (QuickBooks time ÷ transactions)
-//                   + Bright Manager time (emails, calls, payroll, accounts; Bookkeeping left out where QB time exists)
-//   should be       = fee × (work in the latest full financial year ÷ work in the year the fee was based on)
-//
-// Guards: full financial years only · enough figures in both years · changes under 10% are ignored ·
-// a rise is capped at +50% at a time · a fall only when work dropped by 25% or more · never below the minimum fee ·
-// rounded to £5. Software is passed on as it is and never scaled.
+//   1. Hours a year: the last 24 finished months ÷ 2, so accounts done late still count and one odd year evens out.
+//      Bookkeeping logged in both QuickBooks and Bright Manager counts once (the larger), as everywhere in the hub.
+//   2. Forecast: bookkeeping hours × (transactions in the last 12 months ÷ the 24-month yearly average), kept
+//      between ×0.8 and ×1.3. Other work (accounts, payroll, emails) stays as it was.
+//   3. Cost: hours × the client's hourly rate ÷ 12.
+//   4. Turnover: from the price list's threshold a year, add the price list's uplift (e.g. +30%).
+//   5. Excluding VAT, rounded to £5, never below the minimum fee. Fewer than 12 months of time: no figure.
+// Software is added as it is.
 
-export const RULES = { ignoreBelow: 0.10, maxRise: 0.50, dropFrom: 0.25, round: 5, minTxMonths: 6, minPaceTx: 50, minPaceHours: 2 };
+export const RULES = { months: 24, minMonths: 12, forecastLow: 0.8, forecastHigh: 1.3, round: 5 };
 
+const back = (month, n) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 - n, 1)).toISOString().slice(0, 7);
+};
+const span = (end, n) => Array.from({ length: n }, (_, i) => back(end, n - 1 - i));
 const r5 = (v) => Math.round(v / RULES.round) * RULES.round;
+const round1 = (v) => Math.round(v * 10) / 10;
 
-// d: { tx, qbHours, bmOther, hours } keyed by 'YYYY-MM'; fees: [{ from_date, monthly, software }]
-// fy: { start(m) -> 'YYYY', months(start) -> ['YYYY-MM', …] }; lastDone: last finished month; minimum: minimum fee.
-export function shouldBe({ d, fees, fy, lastDone, minimum = 120 }) {
-  // 1. This client's pace in QuickBooks, over all its history, so a catch-up month evens out.
-  const qbMonths = Object.keys(d.qbHours).filter((m) => d.qbHours[m] > 0 && m <= lastDone).sort();
-  let pace = null;
-  if (qbMonths.length) {
-    let tx = 0, q = 0;
-    for (const m of Object.keys(d.tx)) if (m >= qbMonths[0] && m <= lastDone) tx += d.tx[m] || 0;
-    for (const m of qbMonths) q += d.qbHours[m];
-    if (tx >= RULES.minPaceTx && q >= RULES.minPaceHours) pace = (q * 60) / tx; // minutes per transaction
-  }
-
-  // 2. Work in a financial year (null when the figures are too thin to judge).
-  const work = (start) => {
-    const ms = fy.months(start);
-    if (ms[ms.length - 1] > lastDone) return null; // not finished
-    const txMonths = ms.filter((m) => d.tx[m] != null).length;
-    const bm = ms.reduce((a, m) => a + ((d.bmNon || d.bmOther)[m] || 0), 0); // other work; bookkeeping comes from transactions
-    if (pace != null) {
-      if (txMonths < RULES.minTxMonths) return null;
-      const tx = ms.reduce((a, m) => a + (d.tx[m] || 0), 0);
-      return { tx, book: (tx * pace) / 60, bm, total: (tx * pace) / 60 + bm };
-    }
-    // No QuickBooks time for this client: fall back to the time actually recorded.
-    const hrs = ms.reduce((a, m) => a + (d.hours[m] || 0), 0);
-    return hrs > 0 ? { tx: null, book: null, bm, total: hrs } : null;
-  };
-
-  // 3. For a fee, the year it was based on: the last full financial year before it started;
-  //    if that year has no figures, the year the fee started in.
-  const baseFor = (fee) => {
-    const started = fy.start(fee.from_date.slice(0, 7));
-    const before = String(Number(started) - 1);
-    const w = work(before);
-    if (w && w.total > 0) return { year: before, w };
-    const w2 = work(started);
-    return w2 && w2.total > 0 ? { year: started, w: w2 } : null;
-  };
-
-  // 4. The should-be fee for a fee and a later finished year.
-  const judge = (fee, year) => {
-    const base = baseFor(fee);
-    if (!base) return { reason: 'no_base' };
-    if (Number(year) <= Number(base.year)) return { reason: 'too_soon', base: base.year };
-    const w = work(year);
-    if (!w || !w.total) return { reason: 'no_year', base: base.year };
-    const ratio = w.total / base.w.total;
-    const monthly = fee.monthly || 0;
-    let fair = monthly * ratio, capped = false, held = false;
-    if (Math.abs(ratio - 1) < RULES.ignoreBelow) { fair = monthly; held = true; }
-    else if (ratio < 1 && ratio > 1 - RULES.dropFrom) { fair = monthly; held = true; }
-    if (fair > monthly * (1 + RULES.maxRise)) { fair = monthly * (1 + RULES.maxRise); capped = true; }
-    const floored = fair < minimum;
-    fair = Math.max(minimum, r5(fair));
-    return {
-      monthly: fair, charge: fair + (fee.software || 0), ratio: Math.round(ratio * 100) / 100,
-      uncapped: capped ? Math.max(minimum, r5(monthly * ratio)) : null, held, floored,
-      base: base.year, year, work_base: base.w, work_year: w,
-    };
-  };
+/**
+ * d: the client's monthly data (hours, qbCounted, loggedHours, bmBook, hoursTyped, tx, turnover), keyed by 'YYYY-MM'.
+ * fees: [{ from_date, monthly, software }]; rate: £ an hour; prices: { minimum, threshold, uplift }; lastDone: last finished month.
+ */
+export function shouldBe({ d, fees, rate, prices, lastDone }) {
+  const minimum = prices.minimum ?? 120, threshold = prices.threshold ?? null, uplift = prices.uplift ?? 0;
+  const firstTime = Object.keys(d.hours).filter((m) => d.hours[m] > 0).sort()[0] || null;
 
   const feeAt = (m) => fees.filter((f) => f.from_date.slice(0, 7) <= m).sort((a, b) => a.from_date.localeCompare(b.from_date)).pop() || null;
+  // Bookkeeping hours in a month: QuickBooks when it was counted, else Bright Manager's Bookkeeping (none when typed by hand).
+  const book = (m) => (d.hoursTyped?.[m] != null ? 0 : (d.qbCounted?.[m] || 0) > 0 ? d.qbCounted[m] : Math.min(d.loggedHours?.[m] || 0, d.bmBook?.[m] || 0));
 
-  // The latest full financial year, and the fee now.
-  let latest = fy.start(lastDone);
-  if (fy.months(latest).slice(-1)[0] > lastDone) latest = String(Number(latest) - 1);
-  const nowFee = feeAt(lastDone);
-  const now = nowFee ? { ...judge(nowFee, latest), fee: nowFee.monthly || 0, software: nowFee.software || 0 } : { reason: 'no_fee' };
+  /** The should-be fee as it stood at the end of month `end`. */
+  function at(end) {
+    if (!firstTime || firstTime > back(end, RULES.minMonths - 1)) return { reason: 'little_data' };
+    const ms = span(end, RULES.months).filter((m) => m >= firstTime); // only months since time was first recorded
+    const years = ms.length / 12;
+    const hours = ms.reduce((a, m) => a + (d.hours[m] || 0), 0) / years;
+    const bookYear = ms.reduce((a, m) => a + book(m), 0) / years;
 
-  // Per finished year: the fee in force at the year end, judged against that fee's base year.
-  const perYear = (start) => {
-    const ms = fy.months(start);
-    if (ms[ms.length - 1] > lastDone) return null;
-    const f = feeAt(ms[ms.length - 1]);
-    if (!f) return null;
-    const j = judge(f, start);
-    return j.charge != null ? j.charge : null;
+    // Forecast from the transaction trend: the last 12 months against the yearly average.
+    const last12 = span(end, 12);
+    const txMonths = ms.filter((m) => d.tx[m] != null);
+    let factor = 1, tx12 = null, txAvg = null;
+    if (txMonths.length >= 18) {
+      tx12 = last12.reduce((a, m) => a + (d.tx[m] || 0), 0);
+      txAvg = txMonths.reduce((a, m) => a + d.tx[m], 0) / (txMonths.length / 12);
+      if (txAvg > 0) factor = Math.min(RULES.forecastHigh, Math.max(RULES.forecastLow, tx12 / txAvg));
+    }
+    const yearHours = hours - bookYear + bookYear * factor;
+    const cost = (yearHours * rate) / 12;
+
+    // Turnover over the last 12 months (scaled up when some months are missing; at least 6 needed).
+    const tMonths = last12.filter((m) => d.turnover[m] != null);
+    const turnover = tMonths.length >= 6 ? (tMonths.reduce((a, m) => a + d.turnover[m], 0) * 12) / tMonths.length : null;
+    const big = threshold != null && turnover != null && turnover >= threshold;
+    const withUplift = big ? cost * (1 + uplift / 100) : cost;
+
+    const monthly = Math.max(minimum, r5(withUplift));
+    const fee = feeAt(end);
+    return {
+      monthly, charge: monthly + (fee?.software || 0), software: fee?.software || 0, fee: fee?.monthly ?? null,
+      from: ms[0], to: end, hours_year: round1(hours), book_year: round1(bookYear), factor: Math.round(factor * 100) / 100,
+      tx12, tx_avg: txAvg == null ? null : Math.round(txAvg), year_hours: round1(yearHours), rate, cost: Math.round(cost),
+      turnover: turnover == null ? null : Math.round(turnover), threshold, uplift: big ? uplift : 0, floored: withUplift < minimum,
+    };
+  }
+
+  return {
+    now: at(lastDone),
+    // A finished year (its months): the should-be fee at that year's end.
+    perYear: (months) => {
+      const end = months[months.length - 1];
+      if (end > lastDone) return null;
+      const s = at(end);
+      return s.charge ?? null;
+    },
+    rules: RULES,
   };
-
-  return { pace: pace == null ? null : Math.round(pace * 10) / 10, now, perYear, rules: RULES };
 }

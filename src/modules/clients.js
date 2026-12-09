@@ -225,14 +225,12 @@ export function register(router) {
       },
     };
 
-    // "Should be" fee: what the fee would be had it kept pace with the work (src/lib/fairfee.js).
-    const sb = shouldBe({ d, fees: d.fees, fy: { start: fyStart, months: fyMonths }, lastDone, minimum: prices.minimum ?? 120 });
-    // Finished years: judged on their own work. This year (not finished): the forecast is what the fee should be now,
-    // from the latest full year — the figure the fee would be reviewed against today.
-    yearly.should = yearly.years.map((yy) => (yy === curYear ? (sb.now.charge ?? null) : sb.perYear(yy)));
+    // "Should be" fee: what our work costs at the client's rate, from its own time and figures (src/lib/fairfee.js).
+    const sb = shouldBe({ d, fees: d.fees, rate: rateFor(c, prices), prices, lastDone });
+    // Finished years: the should-be fee at each year's end. This year: the should-be fee now (the forecast).
+    yearly.should = yearly.years.map((yy) => (yy === curYear ? (sb.now.charge ?? null) : sb.perYear(fyMonths(yy))));
     yearly.should_forecast = curYear;
     yearly.now.should = sb.now;
-    yearly.now.pace = sb.pace;
 
     // Chart: the figures period, month by month, for each measure (the page switches between them).
     const chart = {
