@@ -32,6 +32,14 @@ function renderNav(active, query) {
   // The group holding the page you're on always stays open.
   const folded = store.get('navFolded', {});
   for (const sec of sections) {
+    // Pages with no section (Clients) sit at the top, with no heading.
+    if (!sec) {
+      items.push(h('div.nav-items.nav-main', visiblePages().filter((x) => !x.hidden && !x.section).map((p) => {
+        const on = p.id === active || p.id === parent;
+        return h('a', { href: `#/${p.id}`, class: on ? 'active indent' : 'indent' }, h('span.nav-label', p.title), h('span.badge'));
+      })));
+      continue;
+    }
     const links = visiblePages().filter((x) => !x.hidden && x.section === sec).map((p) => {
       const on = p.id === active || p.id === parent;
       return h('a', { href: `#/${p.id}`, class: on ? 'active indent' : 'indent' }, h('span.nav-label', p.title), h('span.badge'));

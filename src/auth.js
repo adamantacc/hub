@@ -12,7 +12,7 @@ const enc = new TextEncoder();
 // Sections a person can be given. Owner and admin always get all of them, plus Settings.
 export const SECTIONS = [
   { key: 'clients', label: 'Clients', hint: 'Client list and client pages' },
-  { key: 'monitoring', label: 'Pricing', hint: 'Client fees, insights, price list, file imports' },
+  { key: 'monitoring', label: 'Fees and business', hint: 'Client fees, file imports, business overview, team, price list' },
   { key: 'subcontractors', label: 'Subcontractors', hint: 'SUB form' },
 ];
 

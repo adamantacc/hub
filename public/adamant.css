@@ -473,3 +473,17 @@ button.nav-group { color: var(--ink); }
 .nav-bottom a.who-signout { padding: 0; margin-top: 8px; font-size: 12px; background: none; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; border-radius: 0; }
 .nav-bottom a.who-signout:hover { color: var(--ink); background: none; }
 .nav-bottom { padding-left: 10px; }
+
+/* Clients: one list, name and tags */
+table.client-list td { padding-top: 11px; padding-bottom: 11px; }
+table.client-list td.client-name { width: 42%; }
+table.client-list td.client-tags { white-space: nowrap; }
+table.client-list .todo-tag { margin-right: 6px; }
+/* Client card: Details folded at the top, its main points on the folded line */
+.details-fold .section-title { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.details-sum { font-size: 12.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; text-transform: none; }
+.details-fold:not(.closed) .details-sum { display: none; }
+/* Team */
+.team-bars .axis { font-size: 12px; }
+tr.selected td { background: var(--hover); }
+td.r.editable { cursor: text; }

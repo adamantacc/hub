@@ -87,10 +87,12 @@ export function register(router) {
   router.add('GET', '/api/clients/:id', async ({ env, params, person }) => {
     need(person, 'clients');
     const c = await env.DB.prepare(
-      'SELECT id, name, type, entity, billing, status, currencies, contract_status, contract_date, rate_type, contact, contact_name, contact_email, contact_phone FROM clients WHERE id = ?'
+      'SELECT id, name, type, entity, billing, status, currencies, contract_status, contract_date, rate_type, year_end_month, contact, contact_name, contact_email, contact_phone FROM clients WHERE id = ?'
     ).bind(params.id).first();
     if (!c) return json({ error: 'Client not found' }, 404);
-    return json({ client: c, can_monitor: can(person, 'monitoring') });
+    // The team, for "Works on it" (who gets the SUB form emails).
+    const team = (await env.DB.prepare('SELECT name FROM people WHERE active = 1 ORDER BY name').all()).results.map((r) => r.name);
+    return json({ client: c, team, can_monitor: can(person, 'monitoring') });
   });
 
   // ---- Monitoring overview: every client's figures and main flags, last 12 months ----

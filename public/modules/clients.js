@@ -1,48 +1,58 @@
-// Client list: the directory. Short information about every client; click to open the client page.
-import { api, h, store, sortRows } from '../lib.js';
+// Clients: one list. Each row is the client's name and, for people with fee access, tags for what needs
+// attention (fee and data). Click a row to open the client card.
+import { api, h, store } from '../lib.js';
 import { ENTITY } from './format.js';
+import { canSee } from '../app.js';
+
+// Tags shown in the list. "Fee OK" shows nothing: only what needs attention is tagged.
+const FEE_TAG = { red: 'red', amber: 'amber', actioned: 'blue', reviewed: 'grey' };
 
 export default {
   id: 'clients',
-  title: 'Client list',
-  section: 'Clients',
+  title: 'Clients',
+  section: '',
   needs: 'clients',
   async render(el) {
-    const data = await api('/api/clients');
-    const state = store.get('clients.list', { q: '', entity: '', sort: 'name', dir: 'asc' });
-    const save = () => store.set('clients.list', state);
+    const fees = canSee('monitoring');
+    const [data, ov] = await Promise.all([api('/api/clients'), fees ? api('/api/overview') : null]);
+    const status = Object.fromEntries((ov?.clients || []).map((c) => [c.id, c]));
+    const tagsOf = (c) => {
+      const s = status[c.id];
+      if (!s) return [];
+      const out = [];
+      if (FEE_TAG[s.health.level]) out.push({ cls: FEE_TAG[s.health.level], text: s.health.label, title: s.health.reasons.join('\n') });
+      if (s.data === 'add') out.push({ cls: 'grey', text: 'Add data', title: 'Figures are missing for a finished month' });
+      return out;
+    };
+    const rows0 = data.clients.map((c) => ({ ...c, tags: tagsOf(c) }));
 
-    el.append(h('div.page-head', h('h1.page-title', 'Clients', h('span.title-count', String(data.clients.length)))));
-    const search = h('input.input.search', { placeholder: 'Search name or contact', value: state.q, oninput: () => ((state.q = search.value), save(), draw()) });
+    const state = store.get('clients.v2', { q: '', entity: '', show: '' });
+    const save = () => store.set('clients.v2', state);
+    const title = h('span.title-count');
+    el.append(h('div.page-head', h('h1.page-title', 'Clients', title)));
+    const search = h('input.input.search', { placeholder: 'Search clients', value: state.q, oninput: () => ((state.q = search.value), save(), draw()) });
     const entity = h('select.input', { onchange: () => ((state.entity = entity.value), save(), draw()) },
       h('option', { value: '' }, 'Both firms'),
       Object.entries(ENTITY).map(([k, v]) => h('option', { value: k, selected: state.entity === k }, v)));
-    el.append(h('div.toolbar', search, entity));
+    const show = fees ? h('select.input', { onchange: () => ((state.show = show.value), save(), draw()) },
+      h('option', { value: '' }, 'All clients'),
+      h('option', { value: 'attention', selected: state.show === 'attention' }, 'Needs attention')) : null;
+    el.append(h('div.toolbar', search, entity, show));
     const wrap = h('div.table-wrap');
     el.append(wrap);
 
-    const cols = [['name', 'Client'], ['type', 'Type'], ['entity', 'Firm'], ['billing', 'Billing'], ['currencies', 'Currencies'], ['contact', 'Works on it'], ['contact_name', 'Client contact'], ['status', 'Status']];
-
     function draw() {
       const q = state.q.trim().toLowerCase();
-      let rows = data.clients.filter((c) =>
+      const rows = rows0.filter((c) =>
         (!q || [c.name, c.contact_name, c.contact_email].some((v) => (v || '').toLowerCase().includes(q))) &&
-        (!state.entity || c.entity === state.entity));
-      rows = sortRows(rows, state.sort, state.dir);
-      const head = h('tr', cols.map(([k, label]) => h('th.sortable', {
-        class: state.sort === k ? 'on' : null,
-        onclick: () => { state.dir = state.sort === k && state.dir === 'asc' ? 'desc' : 'asc'; state.sort = k; save(); draw(); },
-      }, label)));
-      const body = rows.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/client?id=${c.id}`) },
-        h('td.client-name', c.name),
-        h('td.cat', c.type || '—'),
-        h('td.cat', { title: ENTITY[c.entity] || '' }, c.entity || '—'),
-        h('td.cat', c.billing || '—'),
-        h('td.cat', c.currencies ? c.currencies.split(',').join(' · ') : '—'),
-        h('td.cat', c.contact || '—'),
-        h('td', c.contact_name || h('span.muted', '—'), c.contact_email ? h('div.person-email', c.contact_email) : null),
-        h('td', c.status === 'Active' ? h('span.tag.mint', 'Active') : h('span.tag.grey', c.status || '—'))));
-      wrap.replaceChildren(rows.length ? h('table', h('thead', head), h('tbody', body)) : h('p.empty', 'No clients match.'));
+        (!state.entity || c.entity === state.entity) &&
+        (state.show !== 'attention' || c.tags.length))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      title.textContent = String(rows.length);
+      const body = rows.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/${fees ? 'monitor' : 'client'}?id=${c.id}`) },
+        h('td.client-name', c.name, c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
+        fees ? h('td.client-tags', c.tags.map((t) => h(`span.flag.todo-tag.${t.cls}`, { title: t.title || null }, t.text))) : null));
+      wrap.replaceChildren(rows.length ? h('table.client-list', h('tbody', body)) : h('p.empty', 'No clients match.'));
     }
     draw();
   },

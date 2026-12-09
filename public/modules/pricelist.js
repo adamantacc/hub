@@ -1,4 +1,4 @@
-// Pricing › Price list: hourly rates, packages, monthly add-ons, software, one-off services.
+// Business › Price list: hourly rates, packages, monthly add-ons, software, one-off services.
 // Owner and admin can edit; everything saves as you type. Package prices are worked out from the hours and the rates.
 import { api, h, toast, section, formDialog } from '../lib.js';
 import { monthName } from './format.js';
@@ -10,7 +10,7 @@ const gbp = (v) => `£${Number(v).toLocaleString('en-GB', { maximumFractionDigit
 export default {
   id: 'prices',
   title: 'Price list',
-  section: 'Pricing',
+  section: 'Business',
   needs: 'monitoring',
   async render(el) {
     let data = await api('/api/prices');
