@@ -1,4 +1,4 @@
-// Price list: hourly rates, packages, add-ons, software, one-off services. Everyone with Pricing sees it; owner and admin edit it.
+// Price list: hourly rates, packages with what each includes, separate services, extras, software, one-off services. Everyone with Pricing sees it; owner and admin edit it.
 import { json, body } from '../lib/http.js';
 import { need } from '../auth.js';
 
@@ -10,7 +10,8 @@ export async function priceBasics(env) {
     threshold: by.turnover_threshold ?? null, uplift: by.turnover_uplift ?? 0 };
 }
 
-const SECTIONS = ['rates', 'packages', 'addons', 'software', 'oneoff'];
+const SECTIONS = ['rates', 'packages', 'included', 'separate', 'addons', 'software', 'oneoff'];
+const DEFAULT_UNIT = { oneoff: 'one-off', separate: 'per month', included: 'per month' };
 const NUMBERS = ['tx_from', 'tx_to', 'hours', 'employees', 'subcontractors'];
 
 function lastComplete12() {
@@ -31,7 +32,8 @@ export function register(router) {
     for (const p of items.filter((x) => x.section === 'packages')) {
       p.clients = avgs.filter((c) => Math.round(c.a) >= (p.tx_from ?? 0) && (p.tx_to == null || Math.round(c.a) <= p.tx_to)).length;
     }
-    return json({ items, can_edit: person.sections.includes('settings'), period: { from, to }, clients_with_data: avgs.length });
+    const includes = (await env.DB.prepare('SELECT package_id, service_id, value FROM package_includes').all()).results;
+    return json({ items, includes, can_edit: person.sections.includes('settings'), period: { from, to }, clients_with_data: avgs.length });
   });
 
   router.add('POST', '/api/prices', async ({ request, env, person }) => {
@@ -39,8 +41,22 @@ export function register(router) {
     const b = await body(request);
     if (!SECTIONS.includes(b.section) || !String(b.name || '').trim()) return json({ error: 'Enter a name' }, 400);
     const last = await env.DB.prepare('SELECT MAX(position) AS p FROM price_items WHERE section = ?').bind(b.section).first();
-    await env.DB.prepare('INSERT INTO price_items (section, name, unit, position) VALUES (?, ?, ?, ?)')
-      .bind(b.section, b.name.trim(), b.unit || (b.section === 'oneoff' ? 'one-off' : 'per month'), (last?.p || 0) + 10).run();
+    const res = await env.DB.prepare('INSERT INTO price_items (section, name, unit, note, position) VALUES (?, ?, ?, ?, ?)')
+      .bind(b.section, b.name.trim(), b.unit || DEFAULT_UNIT[b.section] || 'per month', b.note || null, (last?.p || 0) + 10).run();
+    const id = res.meta?.last_row_id;
+    // A new package starts with nothing ticked; a new service starts not included anywhere. Both are filled in on the page.
+    return json({ ok: true, id });
+  });
+
+  // What a package includes: 'yes', 'no', or a limit (a number, or text like 'agreed').
+  router.add('PUT', '/api/prices/includes', async ({ request, env, person }) => {
+    need(person, 'settings');
+    const b = await body(request);
+    const value = String(b.value ?? '').trim();
+    if (!b.package_id || !b.service_id || !value) return json({ error: 'Choose what is included' }, 400);
+    if (value.length > 40) return json({ error: 'Keep the limit short' }, 400);
+    await env.DB.prepare('INSERT INTO package_includes (package_id, service_id, value) VALUES (?, ?, ?) ON CONFLICT(package_id, service_id) DO UPDATE SET value = excluded.value')
+      .bind(Number(b.package_id), Number(b.service_id), value).run();
     return json({ ok: true });
   });
 
@@ -72,6 +88,7 @@ export function register(router) {
     if (!item) return json({ error: 'Not found' }, 404);
     if (item.key) return json({ error: 'This line is needed by the hub' }, 400);
     await env.DB.prepare('DELETE FROM price_items WHERE id = ?').bind(item.id).run();
+    await env.DB.prepare('DELETE FROM package_includes WHERE package_id = ? OR service_id = ?').bind(item.id, item.id).run();
     return json({ ok: true });
   });
 }

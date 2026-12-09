@@ -1,4 +1,4 @@
-// Business › Price list: hourly rates, packages, monthly add-ons, software, one-off services.
+// Business › Price list: hourly rates, packages (a column each, ticks for what's included), separate services, extras, software, one-off services.
 // Owner and admin can edit; everything saves as you type. Package prices are worked out from the hours and the rates.
 import { api, h, toast, section, formDialog } from '../lib.js';
 import { monthName } from './format.js';
@@ -47,11 +47,15 @@ export default {
       if (!confirm(`Remove ${it.name}?`)) return;
       try { await api(`/api/prices/${it.id}`, { method: 'DELETE' }); await reload(); } catch (e) { toast(e.message); }
     } }, '×') : null);
-    const addBtn = (sec, label) => (data.can_edit ? h('button.btn.small', { onclick: async () => {
-      const v = await formDialog({ title: label, submitLabel: 'Add', fields: [{ name: 'name', label: 'Name', full: true }] });
+    const addBtnLabel = (sec, label, title) => (data.can_edit ? h('button.btn.small', { onclick: async (e) => {
+      e.stopPropagation();
+      const fields = [{ name: 'name', label: 'Name', full: true }];
+      if (sec === 'included') fields.push({ name: 'note', label: 'Group', type: 'select', full: true, options: ['Bookkeeping and accounts', 'Company', 'People', 'Other'].map((g) => [g, g]) });
+      const v = await formDialog({ title: title || label, submitLabel: 'Add', fields });
       if (!v?.name) return;
-      try { await api('/api/prices', { method: 'POST', body: { section: sec, name: v.name } }); await reload(); } catch (e) { toast(e.message); }
-    } }, 'Add') : null);
+      try { await api('/api/prices', { method: 'POST', body: { section: sec, name: v.name, note: v.note } }); await reload(); } catch (err) { toast(err.message); }
+    } }, label) : null);
+    const addBtn = (sec, title) => addBtnLabel(sec, 'Add', title);
     const table = (head, rows) => h('div.table-wrap', h('table.pricelist', h('thead', h('tr', head.map(([t, c]) => h(c ? `th.${c}` : 'th', t)))), h('tbody', rows)));
 
     draw();
@@ -68,36 +72,80 @@ export default {
           h('td.pl-name', it.name), h('td.r.pl-price', price(it)), h('td', it.key?.startsWith('turnover_') ? h('span.cat', it.unit === '%' ? 'on top' : it.unit) : pick(it, 'unit', UNITS)), h('td', txt(it, 'note', 'Note'))))));
       body.append(r.el);
 
-      // ---- Packages ----
+      // ---- Packages: one column per package, a row per service with what each package includes ----
       const pk = section({ key: 'prices.packages', title: 'Packages', tools: addBtn('packages', 'Add a package') });
-      const packs = items('packages');
+      const packs = items('packages'), services = items('included');
       pk.count.textContent = packs.length;
-      pk.body.append(
-        h('p.note.pl-hint', 'Monthly, chosen by transactions a month. Everything regular is included: bookkeeping, payroll with pension auto-enrolment, CIS returns and subcontractor checks, VAT returns where registered, year-end accounts and Corporation Tax, confirmation statement, small secretarial changes.'),
-        table([['Package'], ['Transactions a month'], ['Hours', 'r'], [`Standard (${gbp(std)}/h)`, 'r'], [`Discounted (${gbp(disc)}/h)`, 'r'], ['Employees', 'r'], ['Subcontractors', 'r'], ['Clients now', 'r'], ['']],
+      const GROUPS = ['Bookkeeping and accounts', 'Company', 'People', 'Other'];
+      const groups = [...new Set([...GROUPS, ...services.map((x) => x.note || 'Other')])];
+      const inc = (p, s) => data.includes.find((x) => x.package_id === p.id && x.service_id === s.id)?.value ?? 'no';
+      const shown = (v) => (v === 'yes' ? h('span.inc-yes', '✓') : v === 'no' ? h('span.inc-no', '—') : h('span.inc-lim', /^\d+(\.\d+)?$/.test(v) ? `up to ${v}` : v));
+      async function setInc(p, s, value) {
+        try {
+          await api('/api/prices/includes', { method: 'PUT', body: { package_id: p.id, service_id: s.id, value } });
+          const row = data.includes.find((x) => x.package_id === p.id && x.service_id === s.id);
+          if (row) row.value = value; else data.includes.push({ package_id: p.id, service_id: s.id, value });
+          toast('Saved'); draw();
+        } catch (e) { toast(e.message); }
+      }
+      // Click a cell: Included, Not included, or Up to a number.
+      function cellMenu(td, p, s) {
+        document.querySelector('.inc-menu')?.remove();
+        const cur = inc(p, s);
+        const limit = h('input.input.cell-num', { placeholder: 'e.g. 3', value: cur !== 'yes' && cur !== 'no' ? cur : '', style: 'width:78px',
+          onkeydown: (e) => { if (e.key === 'Enter') { const v = e.target.value.trim(); if (v) { menu.remove(); setInc(p, s, v); } } } });
+        const menu = h('div.inc-menu',
+          h('button', { onclick: () => { menu.remove(); setInc(p, s, 'yes'); } }, h('span.inc-yes', '✓'), ' Included'),
+          h('button', { onclick: () => { menu.remove(); setInc(p, s, 'no'); } }, h('span.inc-no', '—'), ' Not included'),
+          h('div.inc-limit', 'Up to', limit, h('button.btn.small', { onclick: () => { const v = limit.value.trim(); if (v) { menu.remove(); setInc(p, s, v); } } }, 'Set')));
+        td.append(menu);
+        setTimeout(() => document.addEventListener('click', function off(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', off); } }), 0);
+      }
+      const head = h('tr', h('th'), packs.map((p) => {
+        const s = packagePrice(p, std), d = packagePrice(p, disc);
+        return h('th.pk-col',
+          h('div.pk-name', txt(p, 'name'), remove(p)),
+          h('div.pk-band', num(p, 'tx_from', { redraw: true, width: '46px' }), h('span.muted', '–'), num(p, 'tx_to', { placeholder: 'no limit', redraw: true, width: '62px' })),
+          h('div.pk-price', s == null ? h('span.muted', 'quoted') : gbp(s)),
+          h('div.pk-small', d == null ? '\u00a0' : `${gbp(d)} discounted`),
+          h('div.pk-small', h('span', 'Hours '), num(p, 'hours', { placeholder: 'quoted', redraw: true, width: '54px' })),
+          h('div.pk-small', `${p.clients ?? 0} clients now`));
+      }));
+      const rows = [];
+      for (const g of groups) {
+        const list = services.filter((x) => (x.note || 'Other') === g);
+        if (!list.length) continue;
+        rows.push(h('tr.pk-group', h('td', { colspan: packs.length + 1 }, g)));
+        for (const sv of list) rows.push(h('tr',
+          h('td.pk-service', data.can_edit ? h('span.pk-svc-edit', txt(sv, 'name'), remove(sv)) : sv.name),
           packs.map((p) => {
-            const s = packagePrice(p, std), d = packagePrice(p, disc);
-            return h('tr',
-              h('td.pl-name', txt(p, 'name')),
-              h('td', h('span.pl-band', num(p, 'tx_from', { redraw: true, width: '64px' }), h('span.muted', '–'), num(p, 'tx_to', { placeholder: 'no limit', redraw: true, width: '78px' }))),
-              h('td.r', num(p, 'hours', { placeholder: 'quoted', redraw: true, width: '72px' })),
-              h('td.r.pl-calc', s == null ? h('span.muted', 'quoted') : gbp(s)),
-              h('td.r.pl-calc', d == null ? h('span.muted', 'quoted') : gbp(d)),
-              h('td.r', num(p, 'employees', { placeholder: 'agreed', width: '64px' })),
-              h('td.r', num(p, 'subcontractors', { placeholder: 'agreed', width: '64px' })),
-              h('td.r.muted', String(p.clients ?? 0)),
-              h('td.actions', remove(p)));
-          })),
+            const td = h('td.pk-cell', shown(inc(p, sv)));
+            if (data.can_edit) { td.classList.add('editable'); td.onclick = (e) => { if (!e.target.closest('.inc-menu')) cellMenu(td, p, sv); }; }
+            return td;
+          })));
+      }
+      pk.body.append(
+        h('p.note.pl-hint', data.can_edit ? 'A column per package, chosen by transactions a month. Click a cell to set Included, Not included, or a limit (up to N).' : 'A column per package, chosen by transactions a month.'),
+        h('div.table-wrap', h('table.pricelist.pk-matrix', h('thead', head), h('tbody', rows))),
+        data.can_edit ? h('div', { style: 'margin-top:8px' }, addBtnLabel('included', 'Add a service', 'Add a service to the packages')) : null,
         h('p.note', { style: 'margin-top:8px' },
-          `Price = hours × rate, never below the ${gbp(min)} minimum. Change the hours and the prices update. `,
+          `Price = hours × rate (standard ${gbp(std)}/h, discounted ${gbp(disc)}/h), never below the ${gbp(min)} minimum. `,
           `Clients now: by average transactions a month, ${monthName(data.period.from)} – ${monthName(data.period.to)} (${data.clients_with_data} clients with figures).`));
       body.append(pk.el);
 
+      // ---- Separate services: each service's own price when ordered without a package ----
+      const sp = section({ key: 'prices.separate', title: 'Separate services', tools: addBtn('separate', 'Add a service') });
+      sp.count.textContent = items('separate').length;
+      sp.body.append(h('p.note.pl-hint', 'The price of each service when a client orders it on its own, without a package.'),
+        table([['Service'], ['Price', 'r'], ['Per'], ['Note'], ['']], items('separate').map((it) => h('tr',
+          h('td.pl-name', txt(it, 'name')), h('td.r.pl-price', price(it)), h('td', pick(it, 'unit', UNITS)), h('td', txt(it, 'note', 'Note')), h('td.actions', remove(it))))));
+      body.append(sp.el);
+
       // ---- Monthly add-ons ----
-      const ad = section({ key: 'prices.addons', title: 'Monthly add-ons', tools: addBtn('addons', 'Add an add-on') });
+      const ad = section({ key: 'prices.addons', title: 'Extras on top of a package', tools: addBtn('addons', 'Add an extra') });
       ad.count.textContent = items('addons').length;
-      ad.body.append(h('p.note.pl-hint', 'Only for things the hub can count by itself, so nobody tracks them by hand.'),
-        table([['Add-on'], ['Price', 'r'], ['Per'], ['Counted from'], ['']], items('addons').map((it) => h('tr',
+      ad.body.append(h('p.note.pl-hint', 'Charged every month on top of the package, beyond its limits. Only for things the hub can count by itself.'),
+        table([['Extra'], ['Price', 'r'], ['Per'], ['Counted from'], ['']], items('addons').map((it) => h('tr',
           h('td.pl-name', txt(it, 'name')), h('td.r.pl-price', price(it)), h('td', pick(it, 'unit', UNITS)), h('td', pick(it, 'counted_from', COUNTED)), h('td.actions', remove(it))))));
       body.append(ad.el);
 

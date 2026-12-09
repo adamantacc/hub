@@ -505,3 +505,37 @@ tr.total-row td { font-weight: 600; border-top: 1px solid var(--line-2); }
 table.team-rates { max-width: 520px; }
 table.team-rates td.rate-cell { width: 160px; cursor: text; }
 table.team-months td.strong { font-weight: 550; }
+
+/* Price list › Packages matrix: a column per package, ticks or limits per service */
+table.pk-matrix th.pk-col { vertical-align: bottom; text-align: center; min-width: 130px; padding: 8px 10px 10px; white-space: normal; }
+.pk-name { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 500; font-size: 14px; color: var(--ink); }
+.pk-name input.input { width: 110px; text-align: center; font-weight: 500; }
+.pk-band { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; }
+.pk-price { font-size: 18px; font-weight: 500; color: var(--ink); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.pk-small { font-size: 12px; color: var(--ink-3); margin-top: 3px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+table.pk-matrix tr.pk-group td { background: var(--bg-2, #f4f3ef); font-size: 11px; letter-spacing: .04em; color: var(--ink-3); padding: 5px 10px; }
+td.pk-service { min-width: 260px; }
+.pk-svc-edit { display: flex; align-items: center; gap: 6px; }
+.pk-svc-edit input.input { min-width: 0; width: 260px; font-weight: 400; }
+.pk-svc-edit select.pl-unit { min-width: 0; width: 150px; font-size: 12px; color: var(--ink-3); }
+td.pk-cell { text-align: center; position: relative; }
+td.pk-cell.editable { cursor: pointer; }
+td.pk-cell.editable:hover { background: var(--bg-2, #f4f3ef); }
+.inc-yes { color: #3B6D11; font-weight: 600; }
+.inc-no { color: #b4b2a9; }
+.inc-lim { color: var(--ink); font-size: 13px; }
+.inc-menu { position: absolute; z-index: 20; top: 100%; left: 50%; transform: translateX(-50%); background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.08); padding: 6px; min-width: 190px; text-align: left; cursor: default; }
+.inc-menu > button { display: flex; gap: 8px; width: 100%; background: none; border: 0; padding: 6px 8px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: 4px; }
+.inc-menu > button:hover { background: var(--bg-2, #f4f3ef); }
+.inc-limit { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; font-size: 13px; border-top: 1px solid var(--line); margin-top: 4px; }
+table.pk-matrix input.input.pl-note { min-width: 0; }
+.pk-name input.input.pl-note { width: 110px; }
+.pk-svc-edit input.input.pl-note { width: 320px; font-size: 14px; }
+.inc-limit { white-space: nowrap; }
+table.pk-matrix th:first-child { width: 1%; }
+table.pk-matrix th.pk-col { min-width: 0; padding: 8px 4px 10px; }
+.pk-svc-edit input.input.pl-note { width: 280px; }
+table.pk-matrix .pk-name .icon-btn.del, table.pk-matrix .pk-svc-edit .icon-btn.del { visibility: hidden; }
+table.pk-matrix th.pk-col:hover .icon-btn.del, table.pk-matrix tr:hover .pk-svc-edit .icon-btn.del { visibility: visible; }
+.pk-name { position: relative; }
+.pk-name .icon-btn.del { position: absolute; right: -6px; }
