@@ -1,7 +1,7 @@
 // The client card (from Clients): one page per client.
 // Top: Details (folded every time the card opens), then To do, Figures, Month by month, Work breakdown, Notes, Files.
 import { api, h, toast, section, formDialog } from '../lib.js';
-import { money, num, monthName, monthShort, ukDate, ENTITY } from './format.js';
+import { money, num, monthName, monthShort, ukDate, clientName } from './format.js';
 import { fileDrop } from './importer.js';
 import { detailsForm, detailsSummary } from './client.js';
 
@@ -97,15 +97,13 @@ export default {
     let unsortedOnly = false;
     let d = await load();
     const c = d.client;
-    document.title = `${c.name} · Adamant Hub`;
+    document.title = `${clientName(c.name)} · Adamant Hub`;
     async function load() { return api(`/api/clients/${encodeURIComponent(id)}/monitor?period=${period}${table ? `&table=${table}` : ''}${work ? `&work=${work}` : ''}`); }
     const reload = async () => { d = await load(); draw(); };
 
-    const meta = h('div.meta-line');
     el.append(
       h('a.crumb', { href: '#/clients' }, '← Clients'),
-      h('div.page-head', { style: 'margin-bottom:4px' }, h('h1.page-title', c.name)),
-      meta,
+      h('div.page-head', { style: 'margin-bottom:4px' }, h('h1.page-title', clientName(c.name))),
     );
     // Details: what the forms need. Folded every time the card opens; the folded line shows the main points.
     const info = await api(`/api/clients/${encodeURIComponent(id)}`);
@@ -171,10 +169,6 @@ export default {
     function draw() {
       FY = d.fy || FY;
       const t = d.totals, ch = d.change, cl = d.client;
-      meta.replaceChildren(
-        cl.entity && h('span', ENTITY[cl.entity] || cl.entity),
-        h('span', cl.currencies ? `Currencies: ${cl.currencies.split(',').join(' · ')}` : 'Currencies not set'),
-        h('span', `${d.rate_type === 'discounted' ? 'Discounted rate' : 'Standard rate'} £${d.rate}/h`));
 
       // ---- To do: action points about the fee and the data (always the last 12 months) ----
       const kept = cl.review_until && cl.review_until >= `${thisMonth()}-01`;

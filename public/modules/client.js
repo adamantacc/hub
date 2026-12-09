@@ -2,7 +2,7 @@
 // The full client record lives in Bright Manager; this is only what the hub uses.
 // Shown folded at the top of the client page; people without fee access see it on its own page.
 import { api, h, toast, section } from '../lib.js';
-import { ENTITY } from './format.js';
+import { ENTITY, clientName } from './format.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -82,10 +82,10 @@ export default {
   async render(el, query) {
     const { client: c, team, can_monitor } = await api(`/api/clients/${encodeURIComponent(query.get('id'))}`);
     if (can_monitor) { location.replace(`#/monitor?id=${encodeURIComponent(c.id)}`); return; }
-    document.title = `${c.name} · Adamant Hub`;
+    document.title = `${clientName(c.name)} · Adamant Hub`;
     el.append(
       h('a.crumb', { href: '#/clients' }, '← Clients'),
-      h('div.page-head', { style: 'margin-bottom:4px' }, h('h1.page-title', c.name)));
+      h('div.page-head', { style: 'margin-bottom:4px' }, h('h1.page-title', clientName(c.name))));
     const det = section({ key: 'client.details', title: 'Details' });
     det.body.append(detailsForm(c, team));
     el.append(det.el);

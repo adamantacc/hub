@@ -1,7 +1,7 @@
 // Business › Team: everyone who logs time, their hours and (owner and admins only) their hourly cost.
 // Click a person to see their hours by month, by client and by task underneath.
 import { api, h, toast, section } from '../lib.js';
-import { money, num, monthShort, monthName } from './format.js';
+import { money, num, monthShort, monthName, clientName } from './format.js';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const s = (tag, attrs = {}, ...kids) => {
@@ -96,7 +96,7 @@ export default {
       cl.body.append(p.clients.length ? h('table.mini',
         h('thead', h('tr', h('th', 'Client'), h('th.r', 'A month'), h('th.r', '12 months'), pay ? h('th.r', 'Cost, 12 months') : null)),
         h('tbody', p.clients.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/monitor?id=${c.id}`) },
-          h('td', c.name), h('td.r', `${num(c.per_month, 1)} h`), h('td.r', `${num(c.hours, 1)} h`), pay ? h('td.r', money(c.cost)) : null)))) : h('p.empty', 'No clients.'));
+          h('td', clientName(c.name)), h('td.r', `${num(c.per_month, 1)} h`), h('td.r', `${num(c.hours, 1)} h`), pay ? h('td.r', money(c.cost)) : null)))) : h('p.empty', 'No clients.'));
       const sv = section({ key: 'team.services', title: 'By task' });
       sv.body.append(p.services.length ? h('table.mini',
         h('thead', h('tr', h('th', 'Task'), h('th.r', '12 months'), h('th.r', 'Share'), pay ? h('th.r', 'Cost') : null)),

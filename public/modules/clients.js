@@ -1,7 +1,7 @@
 // Clients: one list. Each row is the client's name and, for people with fee access, tags for what needs
 // attention (fee and data). Click a row to open the client card.
 import { api, h, store } from '../lib.js';
-import { ENTITY } from './format.js';
+import { ENTITY, clientName } from './format.js';
 import { canSee } from '../app.js';
 
 // Tags shown in the list. "Fee OK" shows nothing: only what needs attention is tagged.
@@ -47,12 +47,17 @@ export default {
         (!q || [c.name, c.contact_name, c.contact_email].some((v) => (v || '').toLowerCase().includes(q))) &&
         (!state.entity || c.entity === state.entity) &&
         (state.show !== 'attention' || c.tags.length))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => clientName(a.name).localeCompare(clientName(b.name)));
       title.textContent = String(rows.length);
+      // Row: the name with the client's contact underneath, who works on it, then what needs attention at the end.
+      const head = h('tr', h('th', 'Client'), h('th', 'Works on it'), fees ? h('th.r', 'Needs attention') : null);
       const body = rows.map((c) => h('tr.row-link', { onclick: () => (location.hash = `#/${fees ? 'monitor' : 'client'}?id=${c.id}`) },
-        h('td.client-name', c.name, c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
+        h('td',
+          h('div.client-name', clientName(c.name), c.status && c.status !== 'Active' ? h('span.muted', ` · ${c.status}`) : null),
+          c.contact_name || c.contact_email ? h('div.client-contact', [c.contact_name, c.contact_email].filter(Boolean).join(' · ')) : null),
+        h('td.cat', c.contact || h('span.muted', '—')),
         fees ? h('td.client-tags', c.tags.map((t) => h(`span.flag.todo-tag.${t.cls}`, { title: t.title || null }, t.text))) : null));
-      wrap.replaceChildren(rows.length ? h('table.client-list', h('tbody', body)) : h('p.empty', 'No clients match.'));
+      wrap.replaceChildren(rows.length ? h('table.client-list', h('thead', head), h('tbody', body)) : h('p.empty', 'No clients match.'));
     }
     draw();
   },
