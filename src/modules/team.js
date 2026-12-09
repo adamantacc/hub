@@ -88,45 +88,6 @@ export function register(router) {
     return json({ ok: true, name: n });
   });
 
-  // ---- Business overview: what clients pay against the timesheet value of the work for them ----
-  router.add('GET', '/api/business', async ({ env, person }) => {
-    need(person, 'monitoring');
-    if (!seesPay(person)) return json({ error: 'Only the owner and admins see this' }, 403);
-    const lastDone = monthsBack(thisMonth(), 1);
-    const from = monthsBack(lastDone, 11);
-    const [rows, rates, clients, fees] = await Promise.all([
-      timeRows(env, from, lastDone), ratesOf(env),
-      env.DB.prepare("SELECT id, name FROM clients WHERE status = 'Active'").all().then((x) => x.results),
-      env.DB.prepare('SELECT client_id, from_date, monthly, software FROM fees ORDER BY from_date').all().then((x) => x.results),
-    ]);
-    const feeNow = {};
-    for (const f of fees) if (f.from_date.slice(0, 7) <= thisMonth()) feeNow[f.client_id] = f;
-    const by = {};
-    for (const r of rows) {
-      const c = (by[r.client_id] ||= { hours: 0, value: 0, unpriced: 0 });
-      c.hours += r.hours;
-      if (rates[r.person] != null) c.value += r.hours * rates[r.person]; else c.unpriced += r.hours;
-    }
-    const list = clients.map((c) => {
-      const t = by[c.id] || { hours: 0, value: 0, unpriced: 0 };
-      const fee = feeNow[c.id] ? feeNow[c.id].monthly : null;
-      const value = t.value / 12;
-      return { id: c.id, name: c.name, fee, hours: round(t.hours / 12, 1), value: Math.round(value), left: fee == null ? null : Math.round(fee - value), unpriced: round(t.unpriced / 12, 1) };
-    }).filter((c) => c.fee != null || c.hours > 0);
-    // Totals compare like with like: fees against the work for the clients that have a fee. Clients with no fee recorded yet
-    // are shown on their own, so a missing fee doesn't look like a loss.
-    const withFee = list.filter((c) => c.fee != null), noFee = list.filter((c) => c.fee == null);
-    const tot = withFee.reduce((a, c) => ({ fee: a.fee + c.fee, value: a.value + c.value, hours: a.hours + c.hours }), { fee: 0, value: 0, hours: 0 });
-    const nf = noFee.reduce((a, c) => ({ value: a.value + c.value, hours: a.hours + c.hours }), { value: 0, hours: 0 });
-    return json({
-      from, to: lastDone, clients: list,
-      total: { fee: Math.round(tot.fee), value: Math.round(tot.value), hours: round(tot.hours, 1), left: Math.round(tot.fee - tot.value) },
-      no_fee: { clients: noFee.length, value: Math.round(nf.value), hours: round(nf.hours, 1) },
-      clients_with_fee: withFee.length, clients_total: list.length,
-      rates_missing: [...new Set(rows.filter((r) => rates[r.person] == null).map((r) => r.person))],
-    });
-  });
-
   // ---- Hourly cost (owner and admins only) ----
   router.add('PUT', '/api/team/rate', async ({ request, env, person }) => {
     need(person, 'monitoring');
