@@ -391,7 +391,11 @@ export default {
             const note = withChange && !x.grouped && Math.abs(x.hours - x.previous) >= 1
               ? h(`span.wb-ch${dlt > 0 ? '.up' : ''}`, x.previous ? `${dlt > 0 ? '+' : '−'}${Math.abs(dlt)} h on ${earlier}` : `new on ${earlier}`) : h('span.wb-ch');
             return h('div.wb-row',
-              h('span.wb-name', x.name === 'Unsorted' ? h('span.muted', 'Unsorted') : x.name),
+              h('span.wb-name', x.name === 'Unsorted BM'
+                ? h('a.muted', { href: '#', title: 'Bright Manager time not sorted into a service. Click to sort it in Time entries', onclick: (e) => { e.preventDefault(); unsortedOnly = true; draw(); rest.querySelector('.entries-section')?.classList.remove('closed'); rest.querySelector('.entries-section')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Unsorted BM →')
+                : x.name === 'Unsorted QB'
+                  ? h('span.muted', { title: 'QuickBooks time loaded before it was split by task. Drop the QuickBooks Audit Log on the month table again and it is sorted by itself.' }, 'Unsorted QB')
+                  : x.name),
               h('div.wb-track', h('div.wb-fill', { style: `width:${Math.round((100 * x.hours) / max)}%` })),
               h('span.wb-h', `${num(x.hours, 1)} h`),
               h('span.wb-pc', w.total ? `${Math.round((100 * x.hours) / w.total)}%` : ''),

@@ -321,9 +321,11 @@ export function register(router) {
         // Bookkeeping from whichever source has more that month (QuickBooks or Bright Manager), plus Bright Manager's other work.
         if (qbH) monthsQb++; if (bmH) monthsBm++;
         const qbWins = (d.qbCounted[m] || 0) > 0;
-        const rowsHere = [...(qbWins ? qbRows.filter((r) => r.month === m) : []), ...bmRows.filter((r) => r.month === m && !(qbWins && r.service === 'Bookkeeping'))];
+        const rowsHere = [...(qbWins ? qbRows.filter((r) => r.month === m).map((r) => ({ ...r, src: 'qb' })) : []), ...bmRows.filter((r) => r.month === m && !(qbWins && r.service === 'Bookkeeping'))];
         for (const x of rowsHere) {
-          const h = x.m / 60, sv = x.service || 'Unsorted', p = firstName(x.staff);
+          // Unsorted time says where it's from: QuickBooks (drop the audit log again to sort it) or Bright Manager (sort below).
+          const raw = x.service || 'Unsorted';
+          const h = x.m / 60, sv = raw === 'Unsorted' ? (x.src === 'qb' ? 'Unsorted QB' : 'Unsorted BM') : raw, p = firstName(x.staff);
           services[sv] = (services[sv] || 0) + h;
           people[p] = (people[p] || 0) + h;
         }
